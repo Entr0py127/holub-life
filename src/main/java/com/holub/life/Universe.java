@@ -35,6 +35,7 @@ public class Universe extends JPanel
 	private final Object boardLock = new Object();
 	private final BoardEditor editor;
 	private CellStroke stroke; // Swing event thread only. The board changes on release.
+	private final JButton undoButton = new JButton("Undo edit");
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
 
@@ -167,6 +168,9 @@ public class Universe extends JPanel
 		};
 		addMouseListener(drawing);
 		addMouseMotionListener(drawing);
+		undoButton.setEnabled(false);
+		undoButton.setToolTipText("Undo the last click or drag before the next generation");
+		undoButton.addActionListener(e -> undoEdit());
 
 		MenuSite.addLine( this, "Grid", "Clear",
 			new ActionListener()
@@ -175,6 +179,7 @@ public class Universe extends JPanel
 					synchronized( boardLock )
 					{	outermostCell.clear();
 						generationNumber = 0;
+						editor.forgetEdit();
 						stroke = null;
 						request = readBoardAfterChange();
 					}
@@ -252,6 +257,7 @@ public class Universe extends JPanel
 								refreshNow();
 						}
 						++generationNumber;
+						editor.forgetEdit();
 						now = readBoard();
 					}
 					// 세대가 넘어간 것은 예측한 길을 따라간 것이다. 다시 예측하지 않고 창 아래의 숫자만 고친다.
@@ -286,6 +292,7 @@ public class Universe extends JPanel
 		JPanel bar = new JPanel(new BorderLayout(12, 0));
 		bar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 		bar.add(new JLabel("Click to toggle   ·   Drag to draw"), BorderLayout.WEST);
+		bar.add(undoButton, BorderLayout.EAST);
 		return bar;
 	}
 
@@ -305,6 +312,16 @@ public class Universe extends JPanel
 			if (!editor.apply(finished)) return;
 			state = readBoardAfterChange();
 		}
+		predictAgain(state);
+	}
+
+	private void undoEdit() {
+		PredictionRequest state;
+		synchronized (boardLock) {
+			if (!editor.undo()) return;
+			state = readBoardAfterChange();
+		}
+		repaint();
 		predictAgain(state);
 	}
 
@@ -363,6 +380,9 @@ public class Universe extends JPanel
 	{	statusLine.update( state.generation(), state.start().liveCount(),
 							state.rule().toString(), state.change() );
 		showStatusText();
+		synchronized (boardLock) {
+			undoButton.setEnabled(editor.canUndo());
+		}
 	}
 
 	/** Singleton Accessor. The Universe object itself is manufactured
@@ -389,6 +409,7 @@ public class Universe extends JPanel
 			{	outermostCell.clear();			// clear the board.
 				memento = outermostCell.createMemento();
 				generationNumber = 0;
+				editor.forgetEdit();
 				stroke = null;
 				request = readBoardAfterChange();
 			}

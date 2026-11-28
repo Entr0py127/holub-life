@@ -7,6 +7,7 @@ import java.util.Set;
 /** Edits a board at cell coordinates. The caller serializes edits with clock ticks. */
 final class BoardEditor {
     private final Cell board;
+    private final LastEdit<LiveCellCollector> undo = new LastEdit<>();
 
     BoardEditor(Cell board) {
         this.board = board;
@@ -25,6 +26,26 @@ final class BoardEditor {
                 changed = true;
             }
         }
+        if (changed) {
+            undo.remember(before);
+        }
         return changed;
+    }
+
+    boolean undo() {
+        LiveCellCollector before = undo.take();
+        if (before == null) {
+            return false;
+        }
+        board.transfer(before, new Point(), Cell.LOAD);
+        return true;
+    }
+
+    boolean canUndo() {
+        return undo.available();
+    }
+
+    void forgetEdit() {
+        undo.clear();
     }
 }

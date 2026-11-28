@@ -7,9 +7,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * 판에서 살아 있는 칸의 좌표를 모은다.
- * 원본의 Store 기능이 쓰는 Cell.Memento 인터페이스를 구현한다. 판에 transfer(…, Cell.STORE)를 부르면
- * 판이 살아 있는 Resident마다 markAsAlive를 불러 준다. 판을 읽기만 하고 되돌려 넣는 데는 쓰지 않는다.
+ * 판에서 살아 있는 칸의 좌표를 모은다. 예측기는 이 좌표를 읽고, 편집 취소는 같은 스냅샷을
+ * Cell.LOAD로 복원한다. 파일 직렬화는 원본의 NeighborhoodState가 담당한다.
  */
 public class LiveCellCollector implements Cell.Memento {
 
