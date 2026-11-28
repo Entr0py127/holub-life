@@ -37,6 +37,9 @@ public class Universe extends JPanel
 	private final BoardEditor editor;
 	private CellStroke stroke; // Swing event thread only. The board changes on release.
 	private final JButton undoButton = new JButton("Undo edit");
+	private final CardLayout editModes = new CardLayout();
+	private final JPanel editOptions = new JPanel(editModes);
+	private final RuleSelector leftRule;
 	private final PopulationHistory history = new PopulationHistory();
 	private final PopulationChart chart = new PopulationChart(history);
 	private final RuleComparison comparison;
@@ -44,7 +47,6 @@ public class Universe extends JPanel
 	private boolean comparisonEnabled; // Read and written under boardLock.
 	private PredictionRequest mainState; // Latest board read under boardLock.
 	private Set<Point> differences = Set.of(); // Painted on the Swing event thread.
-	private BirthSurvivalRule lastCustomRule; // Last valid rule entered in the main Rule menu (EDT).
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
 
@@ -131,6 +133,10 @@ public class Universe extends JPanel
 
 		editor = new BoardEditor(outermostCell);
 		mainState = readBoard();
+		leftRule = new RuleSelector(mainState.rule(), this::changeRule);
+		leftRule.setName("leftRule");
+		leftRule.getAccessibleContext().setAccessibleName("Main rule");
+		leftRule.setToolTipText("Select the rule for the editable board. Changing a rule restarts the comparison from this board.");
 		history.reset(mainState.start().liveCount());
 		comparison = new RuleComparison(mainState.start(), mainState.generation(), new HighLifeRule());
 		comparisonPanel = new RuleComparisonPanel(outermostCell.widthInCells(), comparison.history(),
@@ -232,7 +238,7 @@ public class Universe extends JPanel
 				(	this, "Rule", "Custom (B/S)...",
 						new ActionListener()
 						{	public void actionPerformed(ActionEvent e)
-						{	doCustomRule();
+						{	leftRule.enterCustomRule();
 						}
 						}
 				);
@@ -284,8 +290,14 @@ public class Universe extends JPanel
 		JPanel bar = new JPanel(new BorderLayout(6, 0));
 		bar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 		JLabel hint = new JLabel("Click to toggle   ·   Drag to draw");
-		hint.setToolTipText("While comparing, an edit starts both boards from the edited layout.");
-		bar.add(hint, BorderLayout.CENTER);
+		editOptions.add(hint, "single");
+		JPanel ruleControls = new JPanel(new BorderLayout(6, 0));
+		JLabel mainLabel = new JLabel("Main rule");
+		mainLabel.setLabelFor(leftRule);
+		ruleControls.add(mainLabel, BorderLayout.WEST);
+		ruleControls.add(leftRule, BorderLayout.CENTER);
+		editOptions.add(ruleControls, "compare");
+		bar.add(editOptions, BorderLayout.CENTER);
 		JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
 		actions.add(undoButton);
 		actions.add(compareButton);
@@ -310,6 +322,7 @@ public class Universe extends JPanel
 		}
 		if (enabled) chart.shareScaleWith(comparisonPanel.populationChart());
 		else chart.stopSharingScale();
+		editModes.show(editOptions, enabled ? "compare" : "single");
 		showStatus();
 		if (!enabled) stopClockIfFinished();
 	}
@@ -370,9 +383,13 @@ public class Universe extends JPanel
 	private void changeRule( Rule rule )
 	{	PredictionRequest request;
 		synchronized( boardLock )
-		{	ruleHolder.change( rule );
+		{	Rule previous = ruleHolder.current();
+			if (previous.getClass() == rule.getClass() && previous.toString().equals(rule.toString())) return;
+			ruleHolder.change( rule );
 			request = readBoardAfterChange();
 		}
+		leftRule.setRule(rule);
+		if (rule instanceof BirthSurvivalRule custom) comparisonPanel.rememberCustom(custom);
 		predictAgain( request );
 	}
 
@@ -498,30 +515,6 @@ public class Universe extends JPanel
 		catch( IOException theException )
 		{	JOptionPane.showMessageDialog( null, "Write Failed!",
 					"The Game of Life", JOptionPane.ERROR_MESSAGE);
-		}
-	}
-
-	/** B/S 표기를 입력받아 그 규칙으로 바꾼다. 표기가 잘못됐으면 알리고 지금 규칙을 그대로 둔다. */
-	private void doCustomRule() {
-		BirthSurvivalRule entered = promptCustomRule(this, lastCustomRule == null ? "" : lastCustomRule.toString());
-		if (entered != null) {
-			lastCustomRule = entered;
-			comparisonPanel.rememberCustom(entered);
-			changeRule(entered);
-		}
-	}
-
-	static BirthSurvivalRule promptCustomRule(Component parent, String initial) {
-		String notation = (String) JOptionPane.showInputDialog(parent,
-				"Rule in B/S notation (e.g. B36/S23)", "Custom rule",
-				JOptionPane.QUESTION_MESSAGE, null, null, initial);
-		if (notation == null) return null;
-		try {
-			return new BirthSurvivalRule(notation);
-		} catch (IllegalArgumentException invalid) {
-			JOptionPane.showMessageDialog(parent, "Not a valid rule: " + notation + "\nExample: B36/S23",
-					"Custom rule", JOptionPane.ERROR_MESSAGE);
-			return null;
 		}
 	}
 

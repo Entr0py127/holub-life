@@ -12,39 +12,28 @@ import java.awt.Point;
 import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
-import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 /** The comparison column advances on the main clock and has its own population history. */
 final class RuleComparisonPanel extends JPanel {
-    private static final Rule HIGH_LIFE = new HighLifeRule();
-    private static final String HIGH_LIFE_OPTION = "HighLife  " + HIGH_LIFE;
-    private static final String ENTER_CUSTOM = "Enter custom rule...";
     private static final Color OUTLINE = new Color(0, 85, 125);
     private static final Color MUTED = new Color(78, 92, 105);
 
-    private final JComboBox<String> rightRule = new JComboBox<>();
+    private final RuleSelector rightRule;
     private final JLabel status = new JLabel(" ");
     private final JLabel summary = new JLabel(" ");
     private final BoardView board;
     private final PopulationChart chart;
-    private final Consumer<Rule> changed;
-    private Rule selectedRule = HIGH_LIFE;
-    private BirthSurvivalRule customRule;
-    private boolean updatingSelector;
 
     RuleComparisonPanel(int widthInCells, PopulationHistory history, Consumer<Rule> changed) {
         super(new BorderLayout());
-        this.changed = changed;
+        rightRule = new RuleSelector(new HighLifeRule(), changed);
         getAccessibleContext().setAccessibleName("Comparison");
         rightRule.setName("rightRule");
         rightRule.getAccessibleContext().setAccessibleName("Comparison rule");
         rightRule.setToolTipText("Editing the main board or changing a rule restarts the comparison from the main board");
-        updateSelector();
-        rightRule.addActionListener(event -> selectRule());
 
         JLabel heading = new JLabel("Comparison rule");
         heading.setLabelFor(rightRule);
@@ -80,55 +69,11 @@ final class RuleComparisonPanel extends JPanel {
     }
 
     void rememberCustom(BirthSurvivalRule valid) {
-        customRule = valid;
-        updateSelector();
-    }
-
-    private static String option(Rule rule) {
-        return rule == HIGH_LIFE ? HIGH_LIFE_OPTION : "Custom  " + rule;
-    }
-
-    private void updateSelector() {
-        updatingSelector = true;
-        try {
-            DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
-            model.addElement(HIGH_LIFE_OPTION);
-            // Keep an active comparison rule available if the main board supplies a different custom rule.
-            if (selectedRule != HIGH_LIFE) model.addElement(option(selectedRule));
-            if (customRule != null && model.getIndexOf(option(customRule)) < 0) model.addElement(option(customRule));
-            model.addElement(ENTER_CUSTOM);
-            rightRule.setModel(model);
-            rightRule.setSelectedItem(option(selectedRule));
-        } finally {
-            updatingSelector = false;
-        }
-    }
-
-    private void selectRule() {
-        if (updatingSelector) return;
-        Object choice = rightRule.getSelectedItem();
-        if (option(selectedRule).equals(choice)) return;
-        Rule next;
-        if (ENTER_CUSTOM.equals(choice)) {
-            rightRule.hidePopup();
-            BirthSurvivalRule entered = Universe.promptCustomRule(this, customRule == null ? "" : customRule.toString());
-            if (entered == null) {
-                updateSelector();
-                return;
-            }
-            customRule = entered;
-            next = entered;
-        } else {
-            next = HIGH_LIFE_OPTION.equals(choice) ? HIGH_LIFE : customRule;
-        }
-        boolean different = !option(next).equals(option(selectedRule));
-        selectedRule = next;
-        updateSelector();
-        if (different) changed.accept(selectedRule);
+        rightRule.rememberCustom(valid);
     }
 
     void showState(long generation, Generation right, Set<Point> differences) {
-        String counts = "Generation " + generation + " | Cells " + right.liveCount() + " | Rule " + selectedRule;
+        String counts = "Generation " + generation + " | Cells " + right.liveCount() + " | Rule " + rightRule.selectedRule();
         status.setText(counts);
         String comparison = differenceSummary(differences);
         summary.setText(comparison);
