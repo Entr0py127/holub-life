@@ -38,6 +38,7 @@ public class Universe extends JPanel
 	private final JButton undoButton = new JButton("Undo edit");
 	private final PopulationHistory history = new PopulationHistory();
 	private final PopulationChart chart = new PopulationChart(history);
+	private JDialog comparisonWindow;
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
 
@@ -246,6 +247,9 @@ public class Universe extends JPanel
 						}
 				);
 
+		MenuSite.addLine(this, "Rule", "-", null);
+		MenuSite.addLine(this, "Rule", "Compare next generation...", e -> compareNextGeneration());
+
 		Clock.instance().addClockListener //{=Universe.clock.subscribe}
 		(	new Clock.Listener()
 			{	public void tick()
@@ -360,6 +364,38 @@ public class Universe extends JPanel
 			request = readBoardAfterChange();
 		}
 		predictAgain( request );
+	}
+
+	/** Fast 모드에서도 배치와 세대 번호를 같은 시점에 읽고, 비교 계산은 잠금 밖에서 한다. */
+	private void compareNextGeneration() {
+		PredictionRequest snapshot;
+		synchronized (boardLock) {
+			snapshot = readBoard();
+		}
+		RuleComparison result = new RuleComparison(snapshot.start(), snapshot.generation());
+		if (comparisonWindow == null) {
+			Window owner = SwingUtilities.getWindowAncestor(this);
+			comparisonWindow = new JDialog(owner, "Compare next generation", Dialog.ModalityType.MODELESS);
+			comparisonWindow.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+			comparisonWindow.getRootPane().registerKeyboardAction(e -> comparisonWindow.dispose(),
+					KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+		}
+		boolean opening = !comparisonWindow.isDisplayable();
+		comparisonWindow.setContentPane(new RuleComparisonPanel(result, outermostCell.widthInCells()));
+		if (opening) {
+			comparisonWindow.pack();
+			GraphicsConfiguration screen = getGraphicsConfiguration();
+			Rectangle bounds = screen.getBounds();
+			Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(screen);
+			comparisonWindow.setSize(
+					Math.min(comparisonWindow.getWidth(), bounds.width - insets.left - insets.right),
+					Math.min(comparisonWindow.getHeight(), bounds.height - insets.top - insets.bottom));
+			comparisonWindow.setLocationRelativeTo(this);
+		}
+		comparisonWindow.validate();
+		comparisonWindow.repaint();
+		comparisonWindow.setVisible(true);
+		comparisonWindow.toFront();
 	}
 
 	/** 지금의 판, 규칙, 세대 번호, 변경 번호를 함께 읽는다. boardLock을 잡은 채로 부른다. */
