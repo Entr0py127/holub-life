@@ -41,6 +41,7 @@ public class Universe extends JPanel
 	private final PopulationChart chart = new PopulationChart(history);
 	private final RuleComparison comparison;
 	private final RuleComparisonPanel comparisonPanel;
+	private boolean comparisonEnabled; // Read and written under boardLock.
 	private PredictionRequest mainState; // Latest board read under boardLock.
 	private Set<Point> differences = Set.of(); // Painted on the Swing event thread.
 	private BirthSurvivalRule lastCustomRule; // Last valid rule entered in the main Rule menu (EDT).
@@ -134,7 +135,6 @@ public class Universe extends JPanel
 		comparison = new RuleComparison(mainState.start(), mainState.generation(), new HighLifeRule());
 		comparisonPanel = new RuleComparisonPanel(outermostCell.widthInCells(), comparison.history(),
 				this::changeComparisonRule);
-		chart.shareScaleWith(comparisonPanel.populationChart());
 		MouseAdapter drawing = new MouseAdapter() {
 			public void mousePressed(MouseEvent e) {
 				if (SwingUtilities.isLeftMouseButton(e) && contains(e.getPoint()) && cellPixels() > 0)
@@ -253,7 +253,7 @@ public class Universe extends JPanel
 						editor.forgetEdit();
 						mainState = readBoard();
 						history.record(generationNumber, mainState.start().liveCount());
-						comparison.advance(mainState.start(), generationNumber);
+						if (comparisonEnabled) comparison.advance(mainState.start(), generationNumber);
 					}
 					// 세대가 넘어간 것은 예측한 길을 따라간 것이다. 다시 예측하지 않고 창 아래의 숫자만 고친다.
 					SwingUtilities.invokeLater
@@ -280,13 +280,16 @@ public class Universe extends JPanel
 	{	return statusBar;
 	}
 
-	JComponent editBar() {
-		JPanel bar = new JPanel(new BorderLayout(12, 0));
+	JComponent editBar(JButton compareButton) {
+		JPanel bar = new JPanel(new BorderLayout(6, 0));
 		bar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-		JLabel hint = new JLabel("Main board   ·   Click or drag to draw");
-		hint.setToolTipText("Click to toggle one cell or drag to draw. An edit also restarts the comparison from this board.");
-		bar.add(hint, BorderLayout.WEST);
-		bar.add(undoButton, BorderLayout.EAST);
+		JLabel hint = new JLabel("Click to toggle   ·   Drag to draw");
+		hint.setToolTipText("While comparing, an edit starts both boards from the edited layout.");
+		bar.add(hint, BorderLayout.CENTER);
+		JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
+		actions.add(undoButton);
+		actions.add(compareButton);
+		bar.add(actions, BorderLayout.EAST);
 		return bar;
 	}
 
@@ -296,6 +299,19 @@ public class Universe extends JPanel
 
 	JComponent comparisonPanel() {
 		return comparisonPanel;
+	}
+
+	void setComparisonEnabled(boolean enabled) {
+		synchronized (boardLock) {
+			if (comparisonEnabled == enabled) return;
+			comparisonEnabled = enabled;
+			// Release the previous run on close and take a fresh snapshot on open.
+			comparison.restart(mainState.start(), mainState.generation(), comparison.rule());
+		}
+		if (enabled) chart.shareScaleWith(comparisonPanel.populationChart());
+		else chart.stopSharingScale();
+		showStatus();
+		if (!enabled) stopClockIfFinished();
 	}
 
 	int widthInCells() {
@@ -338,7 +354,7 @@ public class Universe extends JPanel
 	 */
 	private void stopClockIfFinished()
 	{	synchronized (boardLock) {
-			if (statusLine.isFinished() && comparison.settled())
+			if (statusLine.isFinished() && (!comparisonEnabled || comparison.settled()))
 				Clock.instance().stop();
 		}
 	}
@@ -384,7 +400,7 @@ public class Universe extends JPanel
 	{	++changeNumber;
 		mainState = readBoard();
 		history.record(generationNumber, mainState.start().liveCount());
-		comparison.restart(mainState.start(), generationNumber, comparison.rule());
+		if (comparisonEnabled) comparison.restart(mainState.start(), generationNumber, comparison.rule());
 		return mainState;
 	}
 
@@ -401,15 +417,15 @@ public class Universe extends JPanel
 		boolean canUndo;
 		synchronized (boardLock) {
 			state = mainState;
-			right = comparison.right();
-			differences = comparison.differences();
+			right = comparisonEnabled ? comparison.right() : null;
+			differences = comparisonEnabled ? comparison.differences() : Set.of();
 			canUndo = editor.canUndo();
 		}
 		statusLine.update(state.generation(), state.start().liveCount(), state.rule().toString(), state.change());
 		showStatusText();
 		undoButton.setEnabled(canUndo);
 		chart.refresh();
-		comparisonPanel.showState(state.generation(), right, differences);
+		if (right != null) comparisonPanel.showState(state.generation(), right, differences);
 		repaint();
 	}
 

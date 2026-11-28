@@ -66,6 +66,30 @@ class PopulationChartTest {
         });
     }
 
+    @Test
+    void closingComparisonRestoresMainScaleAndReopeningUsesItsSelectedRange() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            PopulationHistory left = new PopulationHistory();
+            for (int generation = 1; generation <= 120; generation++) left.record(generation, 3);
+            PopulationHistory right = new PopulationHistory();
+            right.reset(120, 90);
+            PopulationChart main = new PopulationChart(left);
+            PopulationChart comparison = new PopulationChart(right);
+            main.shareScaleWith(comparison);
+            visibleButton(main, "Last 120").doClick(0);
+
+            main.stopSharingScale();
+            comparison.resetView();
+            assertNull(visibleButton(comparison, "Last 120"));
+            assertTrue(visibleButton(main, "Last 120").isSelected());
+            assertEquals(new PopulationChart.Axes(1, 120, 3), main.axesFor(left.snapshot(true, 300)));
+
+            main.shareScaleWith(comparison);
+            assertTrue(visibleButton(comparison, "Last 120").isSelected());
+            assertEquals(new PopulationChart.Axes(1, 120, 90), main.axesFor(left.snapshot(true, 300)));
+        });
+    }
+
     private static AbstractButton visibleButton(Container parent, String text) {
         for (Component child : parent.getComponents()) {
             if (!child.isVisible()) continue;

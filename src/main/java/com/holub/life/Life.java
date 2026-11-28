@@ -12,6 +12,12 @@ import com.holub.ui.MenuSite;
 
 public final class Life extends JFrame
 {
+	private static final int COLUMN_GAP = 8;
+	private final JPanel columns = new JPanel(new GridLayout(1, 0, COLUMN_GAP, 0));
+	private final JButton compareButton = new JButton("비교하기");
+	private final int minimumColumnWidth;
+	private int singleWindowWidth;
+
 	public static void main( String[] arguments )
 	{	SwingUtilities.invokeLater(Life::new);
 	}
@@ -27,27 +33,68 @@ public final class Life extends JFrame
 		setDefaultCloseOperation	( EXIT_ON_CLOSE 		);
 		Universe game = Universe.instance();
 		JPanel main = new JPanel(new BorderLayout());
-		main.add(game.editBar(), BorderLayout.NORTH);
+		compareButton.setName("compareButton");
+		compareButton.addActionListener(event -> toggleComparison(game));
+		JComponent controls = game.editBar(compareButton);
+		minimumColumnWidth = Math.max(320, controls.getMinimumSize().width);
+		main.add(controls, BorderLayout.NORTH);
 		main.add(boardSlot(game, game.widthInCells()), BorderLayout.CENTER);
 		JPanel footer = new JPanel(new BorderLayout());
 		footer.add(game.statusBar(), BorderLayout.NORTH);
 		footer.add(game.populationChart(), BorderLayout.CENTER);
 		main.add(footer, BorderLayout.SOUTH);
 
-		JPanel columns = new JPanel(new GridLayout(1, 2, 8, 0));
 		columns.add(main);
-		columns.add(game.comparisonPanel());
 		setContentPane(columns);
 		pack();
+		Rectangle screen = usableScreen();
+		updateMinimumSize(screen);
+		setSize(Math.min(getWidth(), screen.width), Math.min(getHeight(), screen.height));
+		setLocationRelativeTo(null);
+		setVisible( true );
+	}
+
+	private void toggleComparison(Universe game) {
+		JComponent comparison = game.comparisonPanel();
+		boolean opening = comparison.getParent() == null;
+		int targetWidth;
+		if (opening) {
+			singleWindowWidth = getWidth();
+			targetWidth = singleWindowWidth + columns.getWidth() + COLUMN_GAP;
+			columns.add(comparison);
+		} else {
+			targetWidth = singleWindowWidth;
+			columns.remove(comparison);
+		}
+		compareButton.setText(opening ? "비교 닫기" : "비교하기");
+		game.setComparisonEnabled(opening);
+
+		Rectangle screen = usableScreen();
+		updateMinimumSize(screen);
+		if ((getExtendedState() & MAXIMIZED_BOTH) == 0) {
+			int width = Math.clamp(targetWidth, getMinimumSize().width, screen.width);
+			int height = Math.min(getHeight(), screen.height);
+			int x = Math.clamp(getX(), screen.x, screen.x + screen.width - width);
+			int y = Math.clamp(getY(), screen.y, screen.y + screen.height - height);
+			setBounds(x, y, width, height);
+		}
+		columns.revalidate();
+		columns.repaint();
+	}
+
+	private Rectangle usableScreen() {
 		GraphicsConfiguration screen = getGraphicsConfiguration();
 		Rectangle bounds = screen.getBounds();
 		Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(screen);
-		int usableWidth = bounds.width - insets.left - insets.right;
-		int usableHeight = bounds.height - insets.top - insets.bottom;
-		setMinimumSize(new Dimension(Math.min(660, usableWidth), Math.min(440, usableHeight)));
-		setSize(Math.min(getWidth(), usableWidth), Math.min(getHeight(), usableHeight));
-		setLocationRelativeTo(null);
-		setVisible( true );
+		return new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
+				bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
+	}
+
+	private void updateMinimumSize(Rectangle screen) {
+		int count = columns.getComponentCount();
+		Insets frame = getInsets();
+		int width = minimumColumnWidth * count + (count - 1) * COLUMN_GAP + frame.left + frame.right;
+		setMinimumSize(new Dimension(Math.min(width, screen.width), Math.min(440, screen.height)));
 	}
 
 	/** Keep both grids centered and large enough for the same whole-pixel cell size. */

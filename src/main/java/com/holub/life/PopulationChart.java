@@ -69,6 +69,15 @@ final class PopulationChart extends JPanel {
         refresh();
     }
 
+    void stopSharingScale() {
+        if (peer == null) return;
+        PopulationChart other = peer;
+        peer = null;
+        other.peer = null;
+        refresh();
+        other.refresh();
+    }
+
     private void repaintCharts() {
         repaint();
         if (peer != null) peer.repaint();
