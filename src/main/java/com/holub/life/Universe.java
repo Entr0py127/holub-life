@@ -33,6 +33,8 @@ public class Universe extends JPanel
 	// 판과 규칙을 바꾸거나 읽는 곳은 모두 이 잠금을 잡는다 (ADR 005).
 	// 세대 진행은 Clock의 스레드에서, 클릭과 메뉴는 Swing의 스레드에서 실행되기 때문이다.
 	private final Object boardLock = new Object();
+	private final BoardEditor editor;
+	private CellStroke stroke; // Swing event thread only. The board changes on release.
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
 
@@ -138,23 +140,33 @@ public class Universe extends JPanel
 		setMinimumSize	( PREFERRED_SIZE );
 		setOpaque		( true			 );
 
-		addMouseListener					//{=Universe.mouse}
-		(	new MouseAdapter()
-			{	public void mousePressed(MouseEvent e)
-				{	Rectangle bounds = getBounds();
-					bounds.x = 0;
-					bounds.y = 0;
+		editor = new BoardEditor(outermostCell);
+		MouseAdapter drawing = new MouseAdapter() {
+			public void mousePressed(MouseEvent e) {
+				if (SwingUtilities.isLeftMouseButton(e) && contains(e.getPoint()) && cellPixels() > 0)
+					stroke = new CellStroke(cellAt(e.getPoint()));
+			}
 
-					PredictionRequest request;
-					synchronized( boardLock )
-					{	outermostCell.userClicked(e.getPoint(),bounds);
-						request = readBoardAfterChange();
-					}
+			public void mouseDragged(MouseEvent e) {
+				if (stroke != null && cellPixels() > 0) {
+					stroke.extendTo(cellAt(e.getPoint()));
 					repaint();
-					predictAgain( request );
 				}
 			}
-		);
+
+			public void mouseReleased(MouseEvent e) {
+				if (stroke == null || !SwingUtilities.isLeftMouseButton(e)) return;
+				CellStroke finished = stroke;
+				stroke = null;
+				if (cellPixels() > 0) {
+					finished.extendTo(cellAt(e.getPoint()));
+					commitEdit(finished);
+				}
+				repaint();
+			}
+		};
+		addMouseListener(drawing);
+		addMouseMotionListener(drawing);
 
 		MenuSite.addLine( this, "Grid", "Clear",
 			new ActionListener()
@@ -163,6 +175,7 @@ public class Universe extends JPanel
 					synchronized( boardLock )
 					{	outermostCell.clear();
 						generationNumber = 0;
+						stroke = null;
 						request = readBoardAfterChange();
 					}
 					repaint();
@@ -269,6 +282,32 @@ public class Universe extends JPanel
 	{	return statusBar;
 	}
 
+	JComponent editBar() {
+		JPanel bar = new JPanel(new BorderLayout(12, 0));
+		bar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+		bar.add(new JLabel("Click to toggle   ·   Drag to draw"), BorderLayout.WEST);
+		return bar;
+	}
+
+	private int cellPixels() {
+		return getWidth() / outermostCell.widthInCells();
+	}
+
+	private Point cellAt(Point pixel) {
+		int scale = cellPixels();
+		int last = outermostCell.widthInCells() - 1;
+		return new Point(Math.clamp(pixel.x / scale, 0, last), Math.clamp(pixel.y / scale, 0, last));
+	}
+
+	private void commitEdit(CellStroke finished) {
+		PredictionRequest state;
+		synchronized (boardLock) {
+			if (!editor.apply(finished)) return;
+			state = readBoardAfterChange();
+		}
+		predictAgain(state);
+	}
+
 	/**
 	 * 판이 소멸이나 정지에 도달했으면 시계를 멈춘다. 세대가 진행된 뒤에 Swing의 스레드에서 부른다.
 	 * Go 메뉴도 Swing의 스레드에서 시계를 켜고 끄므로, 여기서 끄는 것과 메뉴가 엇갈리지 않는다.
@@ -350,6 +389,7 @@ public class Universe extends JPanel
 			{	outermostCell.clear();			// clear the board.
 				memento = outermostCell.createMemento();
 				generationNumber = 0;
+				stroke = null;
 				request = readBoardAfterChange();
 			}
 
@@ -422,13 +462,19 @@ public class Universe extends JPanel
 	public void paint(Graphics g)
 	{
 		Rectangle panelBounds = getBounds();
-		Rectangle clipBounds  = g.getClipBounds();
 
 		// The panel bounds is relative to the upper-left
 		// corner of the screen. Pretend that it's at (0,0)
 		panelBounds.x = 0;
 		panelBounds.y = 0;
-		outermostCell.redraw(g, panelBounds, true);		//{=Universe.redraw1}
+		synchronized (boardLock) {
+			outermostCell.redraw(g, panelBounds, true);
+		}
+		if (stroke != null && stroke.isDrag()) {
+			int size = cellPixels();
+			g.setColor(new Color(44, 117, 151));
+			stroke.forEachCell((x, y) -> g.fillRect(x * size + 1, y * size + 1, size - 1, size - 1));
+		}
 	}
 
 	/** Force a screen refresh by queing a request on
@@ -444,7 +490,11 @@ public class Universe extends JPanel
 	{	SwingUtilities.invokeLater
 		(	new Runnable()
 			{	public void run()
-				{	Graphics g = getGraphics();
+				{	if (stroke != null) {
+						repaint();
+						return;
+					}
+					Graphics g = getGraphics();
 					if( g == null )		// Universe not displayable
 						return;
 					try
@@ -452,7 +502,9 @@ public class Universe extends JPanel
 						Rectangle panelBounds = getBounds();
 						panelBounds.x = 0;
 						panelBounds.y = 0;
-						outermostCell.redraw(g, panelBounds, false); //{=Universe.redraw2}
+						synchronized (boardLock) {
+							outermostCell.redraw(g, panelBounds, false);
+						}
 					}
 					finally
 					{	g.dispose();

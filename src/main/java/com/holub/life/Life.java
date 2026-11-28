@@ -15,7 +15,7 @@ public final class Life extends JFrame
 	private static JComponent universe;
 
 	public static void main( String[] arguments )
-	{	new Life();
+	{	SwingUtilities.invokeLater(Life::new);
 	}
 
 	private Life()
@@ -29,7 +29,9 @@ public final class Life extends JFrame
 		setDefaultCloseOperation	( EXIT_ON_CLOSE 		);
 		getContentPane().setLayout	( new BorderLayout()	);
 		getContentPane().add( Universe.instance(), BorderLayout.CENTER); //{=life.java.install}
-		getContentPane().add( Universe.instance().statusBar(), BorderLayout.SOUTH);	// 창 아래 두 줄 (상태, 예측한 결말)
+		Universe game = Universe.instance();
+		getContentPane().add(game.editBar(), BorderLayout.NORTH);
+		getContentPane().add(game.statusBar(), BorderLayout.SOUTH);
 
 		pack();
 		setVisible( true );
