@@ -13,10 +13,12 @@ import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-/** A read-only view of the two outcomes of the same tick. */
+/** Compares one frozen generation under Conway and a locally selected rule. */
 final class RuleComparisonPanel extends JPanel {
     private static final Color INK = new Color(36, 47, 59);
     private static final Color MUTED = new Color(78, 92, 105);
@@ -26,42 +28,139 @@ final class RuleComparisonPanel extends JPanel {
     private static final Color BLOCK_GRID = new Color(198, 202, 192);
     private static final Color DEAD = new Color(255, 254, 245);
 
-    RuleComparisonPanel(RuleComparison result, int widthInCells) {
+    private static final Rule HIGH_LIFE = new HighLifeRule();
+    private static final String HIGH_LIFE_OPTION = "HighLife  " + HIGH_LIFE;
+    private static final String ENTER_CUSTOM = "Enter custom rule...";
+
+    private final PredictionRequest snapshot;
+    private final JComboBox<String> rightRule = new JComboBox<>();
+    private BirthSurvivalRule customRule;
+    private Rule selectedRule;
+    private boolean updatingSelector;
+
+    private final JLabel title;
+    private final JLabel summary = label("", 13f, Font.PLAIN, MUTED);
+    private final JLabel legend = label("", 12f, Font.PLAIN, MUTED);
+    private final JLabel conwayCount = label("", 12f, Font.PLAIN, MUTED);
+    private final JLabel rightCount = label("", 12f, Font.PLAIN, MUTED);
+    private final BoardView conwayBoard;
+    private final BoardView rightBoard;
+
+    RuleComparisonPanel(PredictionRequest snapshot, int widthInCells, BirthSurvivalRule savedCustom) {
         super(new BorderLayout(0, 12));
+        this.snapshot = snapshot;
+        customRule = savedCustom;
+        selectedRule = HIGH_LIFE;
+        if (snapshot.rule() instanceof BirthSurvivalRule) {
+            customRule = (BirthSurvivalRule) snapshot.rule();
+            selectedRule = customRule;
+        }
         setBackground(Color.WHITE);
         setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
         setPreferredSize(new Dimension(852, 528));
 
-        Set<Point> differences = result.differences();
-        long generation = result.sourceGeneration();
-        String title = "Generation " + generation + " → " + (generation + 1);
-        String summary = differenceSummary(differences);
-
+        long generation = snapshot.generation();
+        title = label("Generation " + generation + " → " + (generation + 1), 19f, Font.BOLD, INK);
         JPanel header = new JPanel();
         header.setOpaque(false);
         header.setLayout(new BoxLayout(header, BoxLayout.PAGE_AXIS));
-        header.add(label(title, 19f, Font.BOLD, INK));
+        header.add(title);
         header.add(Box.createVerticalStrut(3));
-        header.add(label(summary, 13f, Font.PLAIN, differences.isEmpty() ? MUTED : DIFFERENCE));
+        header.add(summary);
         add(header, BorderLayout.NORTH);
 
-        JPanel boards = new JPanel(new GridLayout(1, 2, 16, 0));
-        boards.setOpaque(false);
-        boards.add(boardPanel("Conway", "B3/S23", result.conway(), differences, widthInCells));
-        boards.add(boardPanel("HighLife", "B36/S23", result.highLife(), differences, widthInCells));
-        add(boards, BorderLayout.CENTER);
+        rightRule.setName("rightRule");
+        rightRule.getAccessibleContext().setAccessibleName("Comparison rule");
+        rightRule.getAccessibleContext().setAccessibleDescription("Select the rule for the right board.");
+        rightRule.setFont(rightRule.getFont().deriveFont(Font.BOLD, 14f));
+        updateSelector();
+        rightRule.addActionListener(event -> selectRule());
 
-        if (!differences.isEmpty()) {
-            String legend = "Outlines mark different results on both boards.";
-            if (differences.size() == 1) {
-                Point cell = differences.iterator().next();
-                boolean aliveInConway = result.conway().liveCells().contains(cell);
-                legend = aliveInConway ? "Outlined cell: alive in Conway, dead in HighLife."
-                                       : "Outlined cell: dead in Conway, alive in HighLife.";
+        JPanel headings = pairedRow();
+        headings.add(label("Conway  B3/S23", 14f, Font.BOLD, INK));
+        headings.add(rightRule);
+        JPanel counts = pairedRow();
+        counts.add(conwayCount);
+        counts.add(rightCount);
+        JPanel boardHeader = new JPanel(new BorderLayout(0, 3));
+        boardHeader.setOpaque(false);
+        boardHeader.add(headings, BorderLayout.NORTH);
+        boardHeader.add(counts, BorderLayout.SOUTH);
+
+        conwayBoard = new BoardView(widthInCells);
+        rightBoard = new BoardView(widthInCells);
+        JPanel boards = pairedRow();
+        boards.add(conwayBoard);
+        boards.add(rightBoard);
+        JPanel content = new JPanel(new BorderLayout(0, 5));
+        content.setOpaque(false);
+        content.add(boardHeader, BorderLayout.NORTH);
+        content.add(boards, BorderLayout.CENTER);
+        add(content, BorderLayout.CENTER);
+        add(legend, BorderLayout.SOUTH);
+        refreshBoards();
+    }
+
+    private static JPanel pairedRow() {
+        JPanel row = new JPanel(new GridLayout(1, 2, 16, 0));
+        row.setOpaque(false);
+        return row;
+    }
+
+    private void updateSelector() {
+        updatingSelector = true;
+        try {
+            DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
+            model.addElement(HIGH_LIFE_OPTION);
+            if (customRule != null) {
+                model.addElement("Custom  " + customRule);
             }
-            add(label(legend, 12f, Font.PLAIN, MUTED), BorderLayout.SOUTH);
+            model.addElement(ENTER_CUSTOM);
+            rightRule.setModel(model);
+            rightRule.setSelectedIndex(selectedRule == HIGH_LIFE ? 0 : 1);
+        } finally {
+            updatingSelector = false;
         }
-        getAccessibleContext().setAccessibleName(title + ". " + summary);
+    }
+
+    private void selectRule() {
+        if (updatingSelector) return;
+        if (ENTER_CUSTOM.equals(rightRule.getSelectedItem())) {
+            rightRule.hidePopup();
+            BirthSurvivalRule entered = Universe.promptCustomRule(this, customRule == null ? "" : customRule.toString());
+            if (entered != null) {
+                customRule = entered;
+                selectedRule = entered;
+            }
+            updateSelector();
+            if (entered == null) return;
+        } else {
+            selectedRule = rightRule.getSelectedIndex() == 0 ? HIGH_LIFE : customRule;
+        }
+        refreshBoards();
+    }
+
+    private void refreshBoards() {
+        RuleComparison result = new RuleComparison(snapshot.start(), snapshot.generation(), selectedRule);
+        Set<Point> differences = result.differences();
+        String description = differenceSummary(differences);
+        summary.setText(description);
+        summary.setForeground(differences.isEmpty() ? MUTED : DIFFERENCE);
+        String name = selectedRule == HIGH_LIFE ? "HighLife" : "Custom";
+        rightRule.setToolTipText(name + "  " + selectedRule);
+        conwayBoard.showOutcome("Conway", result.conway(), differences, conwayCount);
+        rightBoard.showOutcome(name, result.right(), differences, rightCount);
+        if (differences.size() == 1) {
+            Point cell = differences.iterator().next();
+            boolean aliveInConway = conwayBoard.cells.contains(cell);
+            legend.setText(aliveInConway ? "Outlined cell: alive in Conway, dead in " + name + "."
+                                         : "Outlined cell: dead in Conway, alive in " + name + ".");
+        } else {
+            legend.setText("Outlines mark different results on both boards.");
+        }
+        legend.setVisible(!differences.isEmpty());
+        getAccessibleContext().setAccessibleName(title.getText() + ". Conway compared with "
+                + name + " " + selectedRule + ". " + description);
     }
 
     private static String differenceSummary(Set<Point> differences) {
@@ -80,34 +179,25 @@ final class RuleComparisonPanel extends JPanel {
         return label;
     }
 
-    private static JPanel boardPanel(String rule, String notation, Generation outcome,
-                                    Set<Point> differences, int widthInCells) {
-        JPanel panel = new JPanel(new BorderLayout(0, 5));
-        panel.setOpaque(false);
-        JPanel heading = new JPanel(new BorderLayout(8, 0));
-        heading.setOpaque(false);
-        heading.add(label(rule + "  " + notation, 14f, Font.BOLD, INK), BorderLayout.WEST);
-        int count = outcome.liveCount();
-        String population = count + (count == 1 ? " live cell" : " live cells");
-        heading.add(label(population, 12f, Font.PLAIN, MUTED), BorderLayout.EAST);
-        panel.add(heading, BorderLayout.NORTH);
-        BoardView board = new BoardView(outcome.liveCells(), differences, widthInCells);
-        board.getAccessibleContext().setAccessibleName(rule + " board");
-        board.getAccessibleContext().setAccessibleDescription(population + ". " + differenceSummary(differences));
-        panel.add(board, BorderLayout.CENTER);
-        return panel;
-    }
-
     private static final class BoardView extends JPanel {
-        private final Set<Point> cells;
-        private final Set<Point> differences;
+        private Set<Point> cells;
+        private Set<Point> differences;
         private final int widthInCells;
 
-        BoardView(Set<Point> cells, Set<Point> differences, int widthInCells) {
-            this.cells = cells;
-            this.differences = differences;
+        BoardView(int widthInCells) {
             this.widthInCells = widthInCells;
             setOpaque(false);
+        }
+
+        void showOutcome(String rule, Generation outcome, Set<Point> differences, JLabel countLabel) {
+            cells = outcome.liveCells();
+            this.differences = differences;
+            int count = outcome.liveCount();
+            String population = count + (count == 1 ? " live cell" : " live cells");
+            countLabel.setText(population);
+            getAccessibleContext().setAccessibleName(rule + " board");
+            getAccessibleContext().setAccessibleDescription(population + ". " + differenceSummary(differences));
+            repaint();
         }
 
         @Override

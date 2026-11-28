@@ -39,6 +39,7 @@ public class Universe extends JPanel
 	private final PopulationHistory history = new PopulationHistory();
 	private final PopulationChart chart = new PopulationChart(history);
 	private JDialog comparisonWindow;
+	private BirthSurvivalRule lastCustomRule; // Last valid rule entered in the main Rule menu (EDT).
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
 
@@ -372,7 +373,6 @@ public class Universe extends JPanel
 		synchronized (boardLock) {
 			snapshot = readBoard();
 		}
-		RuleComparison result = new RuleComparison(snapshot.start(), snapshot.generation());
 		if (comparisonWindow == null) {
 			Window owner = SwingUtilities.getWindowAncestor(this);
 			comparisonWindow = new JDialog(owner, "Compare next generation", Dialog.ModalityType.MODELESS);
@@ -381,7 +381,7 @@ public class Universe extends JPanel
 					KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 		}
 		boolean opening = !comparisonWindow.isDisplayable();
-		comparisonWindow.setContentPane(new RuleComparisonPanel(result, outermostCell.widthInCells()));
+		comparisonWindow.setContentPane(new RuleComparisonPanel(snapshot, outermostCell.widthInCells(), lastCustomRule));
 		if (opening) {
 			comparisonWindow.pack();
 			GraphicsConfiguration screen = getGraphicsConfiguration();
@@ -507,21 +507,25 @@ public class Universe extends JPanel
 	}
 
 	/** B/S 표기를 입력받아 그 규칙으로 바꾼다. 표기가 잘못됐으면 알리고 지금 규칙을 그대로 둔다. */
-	private void doCustomRule()
-	{	String notation = JOptionPane.showInputDialog( null,
-					"Rule in B/S notation (e.g. B36/S23)",
-					"The Game of Life", JOptionPane.QUESTION_MESSAGE);
-
-		if( notation == null )			// 취소를 눌렀다
-			return;
-
-		try
-		{	changeRule( new BirthSurvivalRule(notation) );
+	private void doCustomRule() {
+		BirthSurvivalRule entered = promptCustomRule(this, lastCustomRule == null ? "" : lastCustomRule.toString());
+		if (entered != null) {
+			lastCustomRule = entered;
+			changeRule(entered);
 		}
-		catch( IllegalArgumentException theException )
-		{	JOptionPane.showMessageDialog( null,
-					"Not a valid rule: " + notation + "\nExample: B36/S23",
-					"The Game of Life", JOptionPane.ERROR_MESSAGE);
+	}
+
+	static BirthSurvivalRule promptCustomRule(Component parent, String initial) {
+		String notation = (String) JOptionPane.showInputDialog(parent,
+				"Rule in B/S notation (e.g. B36/S23)", "Custom rule",
+				JOptionPane.QUESTION_MESSAGE, null, null, initial);
+		if (notation == null) return null;
+		try {
+			return new BirthSurvivalRule(notation);
+		} catch (IllegalArgumentException invalid) {
+			JOptionPane.showMessageDialog(parent, "Not a valid rule: " + notation + "\nExample: B36/S23",
+					"Custom rule", JOptionPane.ERROR_MESSAGE);
+			return null;
 		}
 	}
 
