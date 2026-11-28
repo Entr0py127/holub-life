@@ -31,7 +31,10 @@ public final class Life extends JFrame
 		getContentPane().add( Universe.instance(), BorderLayout.CENTER); //{=life.java.install}
 		Universe game = Universe.instance();
 		getContentPane().add(game.editBar(), BorderLayout.NORTH);
-		getContentPane().add(game.statusBar(), BorderLayout.SOUTH);
+		JPanel footer = new JPanel(new BorderLayout());
+		footer.add(game.statusBar(), BorderLayout.NORTH);
+		footer.add(game.populationChart(), BorderLayout.CENTER);
+		getContentPane().add(footer, BorderLayout.SOUTH);
 
 		pack();
 		setVisible( true );

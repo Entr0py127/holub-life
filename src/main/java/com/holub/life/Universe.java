@@ -36,6 +36,8 @@ public class Universe extends JPanel
 	private final BoardEditor editor;
 	private CellStroke stroke; // Swing event thread only. The board changes on release.
 	private final JButton undoButton = new JButton("Undo edit");
+	private final PopulationHistory history = new PopulationHistory();
+	private final PopulationChart chart = new PopulationChart(history);
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
 
@@ -180,9 +182,11 @@ public class Universe extends JPanel
 					{	outermostCell.clear();
 						generationNumber = 0;
 						editor.forgetEdit();
+						history.reset(0);
 						stroke = null;
 						request = readBoardAfterChange();
 					}
+					chart.resetView();
 					repaint();
 					predictAgain( request );
 				}
@@ -259,6 +263,7 @@ public class Universe extends JPanel
 						++generationNumber;
 						editor.forgetEdit();
 						now = readBoard();
+						history.record(generationNumber, now.start().liveCount());
 					}
 					// 세대가 넘어간 것은 예측한 길을 따라간 것이다. 다시 예측하지 않고 창 아래의 숫자만 고친다.
 					SwingUtilities.invokeLater
@@ -279,6 +284,7 @@ public class Universe extends JPanel
 		final PredictionRequest first;
 		synchronized( boardLock )
 		{	first = readBoard();
+			history.reset(first.start().liveCount());
 		}
 		SwingUtilities.invokeLater( () -> predictAgain(first) );
 	}
@@ -294,6 +300,10 @@ public class Universe extends JPanel
 		bar.add(new JLabel("Click to toggle   ·   Drag to draw"), BorderLayout.WEST);
 		bar.add(undoButton, BorderLayout.EAST);
 		return bar;
+	}
+
+	JComponent populationChart() {
+		return chart;
 	}
 
 	private int cellPixels() {
@@ -366,7 +376,9 @@ public class Universe extends JPanel
 	/** 판이나 규칙을 바꾼 직후에 부른다. 변경 번호를 올리고 바뀐 상태를 읽는다. boardLock을 잡은 채로 부른다. */
 	private PredictionRequest readBoardAfterChange()
 	{	++changeNumber;
-		return readBoard();
+		PredictionRequest state = readBoard();
+		history.record(generationNumber, state.start().liveCount());
+		return state;
 	}
 
 	/** 창 아래 두 줄을 이 상태로 고치고, 이 상태로 결말을 다시 예측하게 한다. Swing의 스레드에서 부른다. */
@@ -383,6 +395,7 @@ public class Universe extends JPanel
 		synchronized (boardLock) {
 			undoButton.setEnabled(editor.canUndo());
 		}
+		chart.refresh();
 	}
 
 	/** Singleton Accessor. The Universe object itself is manufactured
@@ -410,9 +423,11 @@ public class Universe extends JPanel
 				memento = outermostCell.createMemento();
 				generationNumber = 0;
 				editor.forgetEdit();
+				history.reset(0);
 				stroke = null;
 				request = readBoardAfterChange();
 			}
+			chart.resetView();
 
 			memento.load( in );
 
