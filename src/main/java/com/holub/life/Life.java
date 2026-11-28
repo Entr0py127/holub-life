@@ -14,7 +14,8 @@ public final class Life extends JFrame
 {
 	private static final int COLUMN_GAP = 8;
 	private final JPanel columns = new JPanel(new GridLayout(1, 0, COLUMN_GAP, 0));
-	private final JButton compareButton = new JButton("비교하기");
+	private static final String COMPARE_LABEL = "COMPARE";
+	private final JButton compareButton = new JButton(COMPARE_LABEL);
 	private final int minimumColumnWidth;
 	private int singleWindowWidth;
 
@@ -66,7 +67,7 @@ public final class Life extends JFrame
 			targetWidth = singleWindowWidth;
 			columns.remove(comparison);
 		}
-		compareButton.setText(opening ? "비교 닫기" : "비교하기");
+		compareButton.setText(opening ? "CLOSE" : COMPARE_LABEL);
 		game.setComparisonEnabled(opening);
 
 		Rectangle screen = usableScreen();
