@@ -22,7 +22,7 @@ PDF를 한 번 찍은 뒤 장·절 제목이 몇 쪽에 있는지 읽어 목차�
 | `report.css` | 공통 모양 (A4, 쪽 번호, 표, 코드, 표지) |
 | `pagenums.swift` | PDF에서 장·절 제목이 있는 쪽을 찾는다. `build.mjs`가 목차 쪽 번호를 넣을 때 부른다 |
 | `uml.mjs` | UML 그림을 그리는 작은 도구. 표기는 수업 자료의 그림을 따른다 |
-| `diagrams.mjs` | 보고서의 UML 그림(`fig*.svg`)을 만든다. `build.mjs`가 먼저 실행한다 |
+| `diagrams.mjs` | 보고서의 UML 그림(`fig*.svg`)을 만든다. `build.mjs`가 먼저 실행한다. 대안 비교 그림은 발표 슬라이드에 쓰려고 대안마다 한 장씩 `alt/`에도 낸다(저장소에는 넣지 않는다) |
 | `usecase.mjs`, `usecase.svg` | 3장 유스케이스 다이어그램 |
 | `img/` | 실행 화면, 테스트 결과, GitHub 화면 캡처 |
 | `cau-logo.png` | 표지의 중앙대 로고. 학교 홈페이지 상단 로고 파일을 받은 것이다 |

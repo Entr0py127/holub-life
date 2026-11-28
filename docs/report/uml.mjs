@@ -41,10 +41,12 @@ export class Diagram {
 // ── 클래스 ────────────────────────────────────────────────
 // box: { x, y, w?, name, stereo?, abstract?, fields:[], methods:[], isNew?, role? }
 // fields/methods 항목은 문자열. 앞에 "_"를 붙이면 static(밑줄), "/"를 붙이면 기울임(추상 메서드)
+// "!"를 붙이면 파란 글자(대안 비교 그림에서 그 대안이 더하거나 바꾸는 멤버)
 export function classBox(d, b) {
   const lh = 16, pad = 6, size = 12.5;
   const head = (b.stereo ? 1 : 0) + 1;
-  const strip = s => s.replace(/^[_\/]+/, "");
+  const strip = s => s.replace(/^[_\/!]+/, "");
+  const hue = s => /^[_\/]*!/.test(s) ? { color: BLUE, bold: true } : {};
   const widest = Math.max(textWidth(b.name, 13.5) + 24, ...(b.fields || []).map(f => textWidth(strip(f), size) + 16), ...(b.methods || []).map(m => textWidth(strip(m), size) + 16), 120);
   const w = b.w || Math.ceil(widest);
   const hHead = head * lh + pad * 2, hF = Math.max(1, (b.fields || []).length) * lh + pad, hM = Math.max(1, (b.methods || []).length) * lh + pad;
@@ -58,12 +60,12 @@ export function classBox(d, b) {
   let yy = b.y + hHead;
   if (!noFields) {
     d.add(`<line x1="${b.x}" y1="${yy}" x2="${b.x + w}" y2="${yy}" ${stroke}/>`);
-    (b.fields || []).forEach((f, i) => d.text(b.x + 7, yy + pad / 2 + lh * (i + 1) - 3, strip(f), { size, underline: f.startsWith("_"), italic: f.startsWith("/") }));
+    (b.fields || []).forEach((f, i) => d.text(b.x + 7, yy + pad / 2 + lh * (i + 1) - 3, strip(f), { size, underline: f.startsWith("_"), italic: f.startsWith("/"), ...hue(f) }));
     yy += hF;
   }
   if (!noMethods) {
     d.add(`<line x1="${b.x}" y1="${yy}" x2="${b.x + w}" y2="${yy}" ${stroke}/>`);
-    (b.methods || []).forEach((m, i) => d.text(b.x + 7, yy + pad / 2 + lh * (i + 1) - 3, strip(m), { size, underline: m.startsWith("_"), italic: m.startsWith("/") || b.stereo === "interface" }));
+    (b.methods || []).forEach((m, i) => d.text(b.x + 7, yy + pad / 2 + lh * (i + 1) - 3, strip(m), { size, underline: m.startsWith("_"), italic: m.startsWith("/") || b.stereo === "interface", ...hue(m) }));
   }
   if (b.role) d.text(b.x + w, b.y - 6, b.role, { anchor: "end", size: 12, italic: true, color: BLUE });
   const r = { x: b.x, y: b.y, w, h, cx: b.x + w / 2, cy: b.y + h / 2 };
