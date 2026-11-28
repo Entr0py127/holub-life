@@ -26,6 +26,7 @@ final class PopulationChart extends JPanel {
     private static final Color GRID = new Color(218, 225, 230);
     private static final Color SERIES = new Color(32, 104, 143);
     private final PopulationHistory history;
+    private PopulationChart peer;
     private final JToggleButton all = new JToggleButton("All", true);
     private final JToggleButton recent = new JToggleButton("Last " + PopulationHistory.WINDOW);
     private final JPanel header = new JPanel(new BorderLayout());
@@ -44,11 +45,14 @@ final class PopulationChart extends JPanel {
         ButtonGroup modes = new ButtonGroup();
         for (JToggleButton button : List.of(all, recent)) {
             button.setMargin(new Insets(1, 7, 1, 7));
-            button.addActionListener(event -> repaint());
+            button.addActionListener(event -> {
+                if (peer != null) peer.selectRange(recent.isSelected());
+                repaintCharts();
+            });
             modes.add(button);
             buttons.add(button);
         }
-        all.setToolTipText("Show populations from generation 0");
+        all.setToolTipText("Show populations from the first recorded generation");
         recent.setToolTipText("Show the last " + PopulationHistory.WINDOW + " generations");
         header.setOpaque(false);
         header.setBorder(BorderFactory.createEmptyBorder(3, 12, 1, 10));
@@ -58,15 +62,38 @@ final class PopulationChart extends JPanel {
         refresh();
     }
 
-    void refresh() {
-        boolean showModes = history.size() > PopulationHistory.WINDOW;
-        all.setVisible(showModes);
-        recent.setVisible(showModes);
+    void shareScaleWith(PopulationChart other) {
+        peer = other;
+        other.peer = this;
+        other.selectRange(recent.isSelected());
+        refresh();
+    }
+
+    private void repaintCharts() {
         repaint();
+        if (peer != null) peer.repaint();
+    }
+
+    void refresh() {
+        boolean showModes = history.size() > PopulationHistory.WINDOW
+                || (peer != null && peer.history.size() > PopulationHistory.WINDOW);
+        showRangeControls(showModes);
+        if (peer != null) peer.showRangeControls(showModes);
+        repaintCharts();
+    }
+
+    private void showRangeControls(boolean visible) {
+        all.setVisible(visible);
+        recent.setVisible(visible);
+    }
+
+    private void selectRange(boolean lastWindow) {
+        (lastWindow ? recent : all).setSelected(true);
     }
 
     void resetView() {
-        all.setSelected(true);
+        selectRange(false);
+        if (peer != null) peer.selectRange(false);
         refresh();
     }
 
@@ -95,17 +122,14 @@ final class PopulationChart extends JPanel {
         }
 
         List<PopulationHistory.Sample> samples = history.snapshot(recent.isSelected(), right - left + 1);
-        PopulationHistory.Sample first = samples.getFirst();
-        PopulationHistory.Sample last = samples.getLast();
-        int maximum = 1;
-        for (PopulationHistory.Sample sample : samples) {
-            maximum = Math.max(maximum, sample.population());
-        }
+        Axes axes = axesFor(samples);
+        int maximum = axes.maximum();
         graph.setColor(MUTED);
         graph.drawString("Live cells", left, top - 7);
-        String range = first.generation() == last.generation()
-                ? "Gen " + last.generation()
-                : "Gen " + first.generation() + "–" + last.generation();
+        long firstGeneration = axes.first();
+        long lastGeneration = axes.last();
+        String range = firstGeneration == lastGeneration
+                ? "Gen " + lastGeneration : "Gen " + firstGeneration + "–" + lastGeneration;
         graph.drawString(range, right - metrics.stringWidth(range), top - 7);
         graph.drawString(Integer.toString(maximum), left - 5 - metrics.stringWidth(Integer.toString(maximum)), top + 4);
         graph.drawString("0", left - 5 - metrics.stringWidth("0"), bottom + 4);
@@ -114,8 +138,6 @@ final class PopulationChart extends JPanel {
         graph.drawLine(left, bottom, right, bottom);
         graph.drawLine(left, top, left, bottom);
 
-        long firstGeneration = first.generation();
-        long lastGeneration = last.generation();
         long span = Math.max(1, lastGeneration - firstGeneration);
         Path2D line = new Path2D.Double();
         graph.setColor(SERIES);
@@ -135,7 +157,9 @@ final class PopulationChart extends JPanel {
             }
             if (samples.size() == 1) {
                 String value = sample.population() + (sample.population() == 1 ? " live cell" : " live cells");
-                graph.drawString(value, x + 9, Math.min(bottom, Math.max(top + 11, y + 4)));
+                int labelWidth = metrics.stringWidth(value);
+                int labelX = x + 9 + labelWidth <= right ? x + 9 : Math.max(left, x - labelWidth - 9);
+                graph.drawString(value, labelX, Math.min(bottom, Math.max(top + 11, y + 4)));
             }
         }
         graph.draw(line);
@@ -144,9 +168,28 @@ final class PopulationChart extends JPanel {
         graph.drawString(Long.toString(firstGeneration), left, bottom + 16);
         String axis = "Generation";
         graph.drawString(axis, (left + right - metrics.stringWidth(axis)) / 2, bottom + 16);
-        if (samples.size() > 1) {
+        if (lastGeneration > firstGeneration) {
             String end = Long.toString(lastGeneration);
             graph.drawString(end, right - metrics.stringWidth(end), bottom + 16);
         }
+    }
+
+    record Axes(long first, long last, int maximum) {
+        static Axes covering(List<PopulationHistory.Sample> samples) {
+            int maximum = 1;
+            for (PopulationHistory.Sample sample : samples) {
+                maximum = Math.max(maximum, sample.population());
+            }
+            return new Axes(samples.getFirst().generation(), samples.getLast().generation(), maximum);
+        }
+    }
+
+    Axes axesFor(List<PopulationHistory.Sample> samples) {
+        Axes own = Axes.covering(samples);
+        if (peer == null) return own;
+        // A one-pixel snapshot still includes both endpoints and extrema of the peer's range.
+        Axes other = Axes.covering(peer.history.snapshot(recent.isSelected(), 1));
+        return new Axes(Math.min(own.first(), other.first()), Math.max(own.last(), other.last()),
+                Math.max(own.maximum(), other.maximum()));
     }
 }

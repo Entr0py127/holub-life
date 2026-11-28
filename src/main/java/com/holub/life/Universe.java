@@ -5,6 +5,7 @@ import java.io.*;
 import java.awt.*;
 import javax.swing.*;
 import java.awt.event.*;
+import java.util.Set;
 
 import com.holub.io.Files;
 import com.holub.ui.MenuSite;
@@ -38,7 +39,10 @@ public class Universe extends JPanel
 	private final JButton undoButton = new JButton("Undo edit");
 	private final PopulationHistory history = new PopulationHistory();
 	private final PopulationChart chart = new PopulationChart(history);
-	private JDialog comparisonWindow;
+	private final RuleComparison comparison;
+	private final RuleComparisonPanel comparisonPanel;
+	private PredictionRequest mainState; // Latest board read under boardLock.
+	private Set<Point> differences = Set.of(); // Painted on the Swing event thread.
 	private BirthSurvivalRule lastCustomRule; // Last valid rule entered in the main Rule menu (EDT).
 	private long generationNumber = 0;	// 지금 몇 세대째인가. boardLock을 잡고 쓴다
 	private long changeNumber = 0;		// 클릭, Clear, Load, 규칙 변경 때 올린다. boardLock을 잡고 쓴다
@@ -58,9 +62,7 @@ public class Universe extends JPanel
 
 	/**
 	 * 글자가 바뀌어도 창의 배치를 다시 하라고 요청하지 않는 글자 칸.
-	 * JLabel은 글자가 바뀔 때마다 그 요청(revalidate)을 한다. 그러면 창이 판을 가운데 칸 크기로 늘리고,
-	 * 판은 곧바로 정사각형으로 다시 줄어든다(아래 componentResized). 창을 키워 놓으면 이것이 번쩍임으로 보였다.
-	 * 이 글자 칸은 창 아래에 가로로 꽉 차고 높이가 글자 한 줄로 정해져 있어서, 글자가 바뀌어도 배치를 다시 할 필요가 없다.
+	 * 이 글자 칸의 높이는 한 줄로 정해져 있다. 세대 번호나 세포 수가 바뀔 때마다 판을 다시 배치할 필요가 없다.
 	 */
 	private static class FixedLabel extends JLabel
 	{	FixedLabel()
@@ -121,31 +123,18 @@ public class Universe extends JPanel
 						   outermostCell.widthInCells() * DEFAULT_CELL_SIZE
 						);
 
-		addComponentListener
-		(	new ComponentAdapter()
-			{	public void componentResized(ComponentEvent e)
-				{
-					// Make sure that the cells fit evenly into the
-					// total grid size so that each cell will be the
-					// same size. For example, in a 64x64 grid, the
-					// total size must be an even multiple of 63.
-
-					Rectangle bounds = getBounds();
-					bounds.height /= outermostCell.widthInCells();
-					bounds.height *= outermostCell.widthInCells();
-					bounds.width  =  bounds.height;
-					setBounds( bounds );
-				}
-			}
-		);
-
 		setBackground	( Color.white	 );
 		setPreferredSize( PREFERRED_SIZE );
-		setMaximumSize	( PREFERRED_SIZE );
-		setMinimumSize	( PREFERRED_SIZE );
 		setOpaque		( true			 );
+		getAccessibleContext().setAccessibleName("Main board");
 
 		editor = new BoardEditor(outermostCell);
+		mainState = readBoard();
+		history.reset(mainState.start().liveCount());
+		comparison = new RuleComparison(mainState.start(), mainState.generation(), new HighLifeRule());
+		comparisonPanel = new RuleComparisonPanel(outermostCell.widthInCells(), comparison.history(),
+				this::changeComparisonRule);
+		chart.shareScaleWith(comparisonPanel.populationChart());
 		MouseAdapter drawing = new MouseAdapter() {
 			public void mousePressed(MouseEvent e) {
 				if (SwingUtilities.isLeftMouseButton(e) && contains(e.getPoint()) && cellPixels() > 0)
@@ -248,32 +237,28 @@ public class Universe extends JPanel
 						}
 				);
 
-		MenuSite.addLine(this, "Rule", "-", null);
-		MenuSite.addLine(this, "Rule", "Compare next generation...", e -> compareNextGeneration());
-
 		Clock.instance().addClockListener //{=Universe.clock.subscribe}
 		(	new Clock.Listener()
 			{	public void tick()
 				{	// 한 세대의 계산과 반영을 한 잠금 안에서 한다. 그 사이에 규칙이나 판이 바뀌지 않는다.
-					final PredictionRequest now;
 					synchronized( boardLock )
 					{	if( outermostCell.figureNextState
 							   ( Cell.DUMMY,Cell.DUMMY,Cell.DUMMY,Cell.DUMMY,
 								 Cell.DUMMY,Cell.DUMMY,Cell.DUMMY,Cell.DUMMY
 							   )
 						  )
-						{	if( outermostCell.transition() )
-								refreshNow();
+						{	outermostCell.transition();
 						}
 						++generationNumber;
 						editor.forgetEdit();
-						now = readBoard();
-						history.record(generationNumber, now.start().liveCount());
+						mainState = readBoard();
+						history.record(generationNumber, mainState.start().liveCount());
+						comparison.advance(mainState.start(), generationNumber);
 					}
 					// 세대가 넘어간 것은 예측한 길을 따라간 것이다. 다시 예측하지 않고 창 아래의 숫자만 고친다.
 					SwingUtilities.invokeLater
 					(	() ->
-						{	showStatus(now);
+						{	showStatus();
 							stopClockIfFinished();
 						}
 					);
@@ -286,11 +271,7 @@ public class Universe extends JPanel
 		statusBar.add( stateLabel  );
 		statusBar.add( endingLabel );
 
-		final PredictionRequest first;
-		synchronized( boardLock )
-		{	first = readBoard();
-			history.reset(first.start().liveCount());
-		}
+		final PredictionRequest first = mainState;
 		SwingUtilities.invokeLater( () -> predictAgain(first) );
 	}
 
@@ -302,13 +283,23 @@ public class Universe extends JPanel
 	JComponent editBar() {
 		JPanel bar = new JPanel(new BorderLayout(12, 0));
 		bar.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-		bar.add(new JLabel("Click to toggle   ·   Drag to draw"), BorderLayout.WEST);
+		JLabel hint = new JLabel("Main board   ·   Click or drag to draw");
+		hint.setToolTipText("Click to toggle one cell or drag to draw. An edit also restarts the comparison from this board.");
+		bar.add(hint, BorderLayout.WEST);
 		bar.add(undoButton, BorderLayout.EAST);
 		return bar;
 	}
 
 	JComponent populationChart() {
 		return chart;
+	}
+
+	JComponent comparisonPanel() {
+		return comparisonPanel;
+	}
+
+	int widthInCells() {
+		return outermostCell.widthInCells();
 	}
 
 	private int cellPixels() {
@@ -341,13 +332,15 @@ public class Universe extends JPanel
 	}
 
 	/**
-	 * 판이 소멸이나 정지에 도달했으면 시계를 멈춘다. 세대가 진행된 뒤에 Swing의 스레드에서 부른다.
+	 * 메인 판이 소멸이나 정지에 도달하고 비교 판도 변하지 않을 때 시계를 멈춘다.
 	 * Go 메뉴도 Swing의 스레드에서 시계를 켜고 끄므로, 여기서 끄는 것과 메뉴가 엇갈리지 않는다.
 	 * 한 세대씩 넘기는 Go > Tick은 시계를 켜지 않으므로 그대로 된다.
 	 */
 	private void stopClockIfFinished()
-	{	if( statusLine.isFinished() )
-			Clock.instance().stop();
+	{	synchronized (boardLock) {
+			if (statusLine.isFinished() && comparison.settled())
+				Clock.instance().stop();
+		}
 	}
 
 	/** statusLine이 만든 글자를 두 글자 칸에 올린다. Swing의 스레드에서 부른다. */
@@ -367,35 +360,12 @@ public class Universe extends JPanel
 		predictAgain( request );
 	}
 
-	/** Fast 모드에서도 배치와 세대 번호를 같은 시점에 읽고, 비교 계산은 잠금 밖에서 한다. */
-	private void compareNextGeneration() {
-		PredictionRequest snapshot;
+	/** Re-seed only the right board when its rule changes. Both boards use the same clock. */
+	private void changeComparisonRule(Rule rule) {
 		synchronized (boardLock) {
-			snapshot = readBoard();
+			comparison.restart(mainState.start(), mainState.generation(), rule);
 		}
-		if (comparisonWindow == null) {
-			Window owner = SwingUtilities.getWindowAncestor(this);
-			comparisonWindow = new JDialog(owner, "Compare next generation", Dialog.ModalityType.MODELESS);
-			comparisonWindow.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-			comparisonWindow.getRootPane().registerKeyboardAction(e -> comparisonWindow.dispose(),
-					KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
-		}
-		boolean opening = !comparisonWindow.isDisplayable();
-		comparisonWindow.setContentPane(new RuleComparisonPanel(snapshot, outermostCell.widthInCells(), lastCustomRule));
-		if (opening) {
-			comparisonWindow.pack();
-			GraphicsConfiguration screen = getGraphicsConfiguration();
-			Rectangle bounds = screen.getBounds();
-			Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(screen);
-			comparisonWindow.setSize(
-					Math.min(comparisonWindow.getWidth(), bounds.width - insets.left - insets.right),
-					Math.min(comparisonWindow.getHeight(), bounds.height - insets.top - insets.bottom));
-			comparisonWindow.setLocationRelativeTo(this);
-		}
-		comparisonWindow.validate();
-		comparisonWindow.repaint();
-		comparisonWindow.setVisible(true);
-		comparisonWindow.toFront();
+		showStatus();
 	}
 
 	/** 지금의 판, 규칙, 세대 번호, 변경 번호를 함께 읽는다. boardLock을 잡은 채로 부른다. */
@@ -412,26 +382,35 @@ public class Universe extends JPanel
 	/** 판이나 규칙을 바꾼 직후에 부른다. 변경 번호를 올리고 바뀐 상태를 읽는다. boardLock을 잡은 채로 부른다. */
 	private PredictionRequest readBoardAfterChange()
 	{	++changeNumber;
-		PredictionRequest state = readBoard();
-		history.record(generationNumber, state.start().liveCount());
-		return state;
+		mainState = readBoard();
+		history.record(generationNumber, mainState.start().liveCount());
+		comparison.restart(mainState.start(), generationNumber, comparison.rule());
+		return mainState;
 	}
 
 	/** 창 아래 두 줄을 이 상태로 고치고, 이 상태로 결말을 다시 예측하게 한다. Swing의 스레드에서 부른다. */
 	private void predictAgain( PredictionRequest request )
-	{	showStatus( request );
+	{	showStatus();
 		worker.request( request );		// 계산은 작업자 스레드가 한다. 여기서는 기다리지 않는다
 	}
 
 	/** 창 아래 두 줄을 이 상태로 고친다. Swing의 스레드에서 부른다. */
-	private void showStatus( PredictionRequest state )
-	{	statusLine.update( state.generation(), state.start().liveCount(),
-							state.rule().toString(), state.change() );
-		showStatusText();
+	private void showStatus()
+	{	PredictionRequest state;
+		Generation right;
+		boolean canUndo;
 		synchronized (boardLock) {
-			undoButton.setEnabled(editor.canUndo());
+			state = mainState;
+			right = comparison.right();
+			differences = comparison.differences();
+			canUndo = editor.canUndo();
 		}
+		statusLine.update(state.generation(), state.start().liveCount(), state.rule().toString(), state.change());
+		showStatusText();
+		undoButton.setEnabled(canUndo);
 		chart.refresh();
+		comparisonPanel.showState(state.generation(), right, differences);
+		repaint();
 	}
 
 	/** Singleton Accessor. The Universe object itself is manufactured
@@ -511,6 +490,7 @@ public class Universe extends JPanel
 		BirthSurvivalRule entered = promptCustomRule(this, lastCustomRule == null ? "" : lastCustomRule.toString());
 		if (entered != null) {
 			lastCustomRule = entered;
+			comparisonPanel.rememberCustom(entered);
 			changeRule(entered);
 		}
 	}
@@ -546,6 +526,7 @@ public class Universe extends JPanel
 		synchronized (boardLock) {
 			outermostCell.redraw(g, panelBounds, true);
 		}
+		RuleComparisonPanel.paintDifferences(g, differences, cellPixels());
 		if (stroke != null && stroke.isDrag()) {
 			int size = cellPixels();
 			g.setColor(new Color(44, 117, 151));
@@ -553,40 +534,4 @@ public class Universe extends JPanel
 		}
 	}
 
-	/** Force a screen refresh by queing a request on
-	 *  the Swing event queue. This is an example of the
-	 *  Active Object pattern (not covered by the Gang of Four).
-	 *  This method is called on every clock tick. Note that
-	 *  the redraw() method on a given <code>Cell</code>
-	 *  does nothing if the <code>Cell</code> doesn't
-	 *  have to be refreshed.
-	 */
-
-	private void refreshNow()
-	{	SwingUtilities.invokeLater
-		(	new Runnable()
-			{	public void run()
-				{	if (stroke != null) {
-						repaint();
-						return;
-					}
-					Graphics g = getGraphics();
-					if( g == null )		// Universe not displayable
-						return;
-					try
-					{
-						Rectangle panelBounds = getBounds();
-						panelBounds.x = 0;
-						panelBounds.y = 0;
-						synchronized (boardLock) {
-							outermostCell.redraw(g, panelBounds, false);
-						}
-					}
-					finally
-					{	g.dispose();
-					}
-				}
-			}
-		);
-	}
 }

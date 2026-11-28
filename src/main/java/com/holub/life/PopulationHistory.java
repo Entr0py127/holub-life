@@ -3,7 +3,7 @@ package com.holub.life;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Observed live-cell counts since the last clear or load. */
+/** Observed live-cell counts since this board's current run began. */
 final class PopulationHistory {
     static final int WINDOW = 120;
     private static final int BLOCK_SIZE = 16;
@@ -35,10 +35,14 @@ final class PopulationHistory {
         reset(0);
     }
 
-    synchronized void reset(int population) {
+    void reset(int population) {
+        reset(0, population);
+    }
+
+    synchronized void reset(long generation, int population) {
         samples.clear();
         levels.clear();
-        samples.add(new Sample(0, population));
+        samples.add(new Sample(generation, population));
     }
 
     synchronized void record(long generation, int population) {

@@ -2,71 +2,64 @@ package com.holub.life;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RuleComparisonPanelTest {
     @Test
-    void activeCustomRuleTakesPrecedenceOverPreviouslySavedRule() throws Exception {
+    void rememberingMainCustomDoesNotReplaceTheSelectedComparisonRule() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            BirthSurvivalRule active = new BirthSurvivalRule("B0/S");
-            RuleComparisonPanel panel = new RuleComparisonPanel(
-                    snapshot(active), 2, new BirthSurvivalRule("B1/S"));
-
-            String selected = rightRuleSelector(panel).getSelectedItem().toString();
-            assertTrue(selected.startsWith("Custom"));
-            assertTrue(selected.contains("B0/S"));
-            assertTrue(panel.getAccessibleContext().getAccessibleName().contains("4 differing cells"));
+            List<Rule> changes = new ArrayList<>();
+            RuleComparisonPanel panel = new RuleComparisonPanel(5, new PopulationHistory(), changes::add);
+            JComboBox<?> selector = (JComboBox<?>) find(panel, "rightRule");
+            BirthSurvivalRule first = new BirthSurvivalRule("B0/S");
+            BirthSurvivalRule second = new BirthSurvivalRule("B2/S");
+            panel.rememberCustom(first);
+            assertTrue(selector.getSelectedItem().toString().startsWith("HighLife"));
+            assertTrue(changes.isEmpty());
+            selector.setSelectedItem("Custom  B0/S");
+            panel.rememberCustom(second);
+            assertEquals("Custom  B0/S", selector.getSelectedItem());
+            assertEquals(List.of(first), changes);
+            selector.setSelectedItem("Custom  B2/S");
+            assertEquals(List.of(first, second), changes);
         });
     }
 
     @Test
-    void conwayStartsWithHighLifeAndSwitchingRecomputesTheSameSnapshot() throws Exception {
+    void showsTheReportedGenerationPopulationAndOneBasedDifference() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            RuleComparisonPanel panel = new RuleComparisonPanel(
-                    snapshot(new ConwayRule()), 2, new BirthSurvivalRule("B0/S"));
-            JComboBox<?> selector = rightRuleSelector(panel);
-            Object highLife = selector.getSelectedItem();
-            assertTrue(highLife.toString().startsWith("HighLife"));
-            String initial = panel.getAccessibleContext().getAccessibleName();
-            assertTrue(initial.contains("0 differing cells"));
-
-            for (int i = 0; i < selector.getItemCount(); i++) {
-                if (selector.getItemAt(i).toString().startsWith("Custom")) {
-                    selector.setSelectedIndex(i);
-                    break;
-                }
-            }
-            String custom = panel.getAccessibleContext().getAccessibleName();
-            assertTrue(custom.contains("Generation 17"));
-            assertTrue(custom.contains("4 differing cells"));
-
-            selector.setSelectedItem(highLife);
-            assertEquals(initial, panel.getAccessibleContext().getAccessibleName());
+            RuleComparisonPanel panel = new RuleComparisonPanel(5, new PopulationHistory(), rule -> {});
+            Point changed = new Point(1, 2);
+            panel.showState(17, new Generation(Set.of(changed), 5), Set.of(changed));
+            JLabel status = (JLabel) find(panel, "comparisonStatus");
+            JLabel summary = (JLabel) find(panel, "comparisonDifferences");
+            assertEquals("Generation 17 | Cells 1 | Rule B36/S23", status.getText());
+            assertEquals("1 differing cell · Column 2, row 3", summary.getText());
+            panel.showState(18, new Generation(Set.of(), 5), Set.of());
+            assertEquals("Boards match", summary.getText());
+            assertTrue(status.getText().startsWith("Generation 18 | Cells 0"));
+            assertEquals("Comparison population history", panel.populationChart().getAccessibleContext().getAccessibleName());
         });
     }
 
-    private static PredictionRequest snapshot(Rule rule) {
-        return new PredictionRequest(new Generation(Set.of(), 2), rule, 17, 0);
-    }
-
-    private static JComboBox<?> rightRuleSelector(Container panel) {
+    private static Component find(Container parent, String name) {
         ArrayDeque<Component> pending = new ArrayDeque<>();
-        pending.add(panel);
+        pending.add(parent);
         while (!pending.isEmpty()) {
             Component component = pending.removeFirst();
-            if (component instanceof JComboBox<?> selector && "rightRule".equals(selector.getName())) {
-                return selector;
-            }
-            if (component instanceof Container container) {
-                Collections.addAll(pending, container.getComponents());
-            }
+            if (name.equals(component.getName())) return component;
+            if (component instanceof Container container) Collections.addAll(pending, container.getComponents());
         }
-        return fail("Missing comparison rule selector");
+        return fail("Missing component " + name);
     }
 }
