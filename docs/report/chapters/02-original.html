@@ -34,7 +34,11 @@
 
 <h2>2-3. 한 세대의 두 단계</h2>
 
-<p>시계가 울리면 <code>Universe</code>는 바깥 구역에 두 가지를 차례로 시킨다.</p>
+<p>시계가 울리면 <code>Universe</code>는 바깥 구역에 두 가지를 차례로 시킨다. 원본 <code>Universe</code>의 <code>tick()</code>이다.</p>
+<pre><code>if( outermostCell.figureNextState( Cell.DUMMY, … ) )   // 계산
+{   if( outermostCell.transition() )                    // 반영
+        refreshNow();                                   // 반환값이 true일 때만 화면을 다시 그린다
+}</code></pre>
 <ol>
   <li><b>계산</b>(<code>figureNextState()</code>): 모든 <code>Resident</code>가 살아 있는 이웃을 세고 다음 상태를 <code>willBeAlive</code>에 적어 두기만 한다. 지금 상태 <code>amAlive</code>는 건드리지 않는다.</li>
   <li><b>반영</b>(<code>transition()</code>): 모든 <code>Resident</code>가 <code>amAlive = willBeAlive</code>로 한꺼번에 바꾼다.</li>
