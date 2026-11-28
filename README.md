@@ -12,7 +12,7 @@ Design Patterns · 2026
 ![Build](https://img.shields.io/badge/Build-Gradle-02303A?style=flat-square)
 ![Testing](https://img.shields.io/badge/Testing-JUnit-25A162?style=flat-square)
 
-[진행 현황](#진행-현황) · [실행 방법](#실행-방법) · [설계](#설계) · [테스트](#테스트)
+[진행 현황](#진행-현황) · [실행 방법](#실행-방법) · [설계](#설계) · [테스트](#테스트) · [문서](#문서)
 
 </div>
 
@@ -37,6 +37,7 @@ Design Patterns · 2026
 | 결말 예측 — 소멸·정지·반복·미확정 | ✅ 완료 | [PR #10](https://github.com/you661012/holub-life/pull/10) · [ADR 003](docs/decisions/003-판을-미리-돌리는-방법.md) |
 | 상태 표시 — 세대 수·세포 수·현재 규칙·예측 | ✅ 완료 | [PR #10](https://github.com/you661012/holub-life/pull/10) · [ADR 004](docs/decisions/004-규칙이-바뀌면-다시-예측하게-하는-방법.md), [ADR 005](docs/decisions/005-예측의-입력과-계산을-다루는-방법.md) |
 | 자동 정지 — 예측한 소멸·정지 세대에 도달하면 시계를 멈춤 | ✅ 완료 | [PR #13](https://github.com/you661012/holub-life/pull/13) · [확장 2 문서](docs/features/확장2-결말-예측.md) |
+| 프로젝트 문서 — 설계 결정마다 대안 비교와 UML | ✅ 완료 | [docs/report](docs/report/) · PR #16, #17, #18 |
 
 **일정** · 코드 동결 11/23 · 제출 11/29
 
@@ -143,6 +144,27 @@ Glider처럼 자리만 옮겨 가는 모양을 "이동"으로 따로 알려 주�
 
 </details>
 
+## 문서
+
+프로젝트 문서(보고서)의 원본은 [`docs/report/`](docs/report/)에 있습니다. `node docs/report/build.mjs`로 PDF를 만들고, 만든 PDF는 저장소에 넣지 않습니다.
+
+보고서 4장과 5장은 설계 결정마다 문제, 대안, 고른 것과 이유, 포기한 것을 적었습니다. 결정별 개발 당시의 기록은 아래 문서에 있습니다.
+
+| 보고서의 결정 | 내용 | 개발 당시의 기록 |
+| :--- | :--- | :--- |
+| 4-A | 규칙을 둘 곳 — `Cell`에 드러낼까, `Resident`만 알게 할까 | [ADR 001](docs/decisions/001-규칙-전달-방식.md) |
+| 4-B | 규칙 보관함을 건네는 방법 — Singleton인가, 생성자인가 | [ADR 001](docs/decisions/001-규칙-전달-방식.md) |
+| 4-C | 정지한 판에서 규칙 변경이 반영되지 않는 문제 | [ADR 002](docs/decisions/002-정지한-판-건너뛰기.md) |
+| 5-A | 미리 돌려 볼 계산 — 원본 판을 하나 더 쓸까, 새 클래스를 만들까 | [ADR 003](docs/decisions/003-판을-미리-돌리는-방법.md) |
+| 5-B | 규칙 변경 뒤 다시 예측 — 직접 부를까, Observer로 알릴까 | [ADR 004](docs/decisions/004-규칙이-바뀌면-다시-예측하게-하는-방법.md) |
+| 5-C | 판을 읽는 락(lock) | [ADR 005](docs/decisions/005-예측의-입력과-계산을-다루는-방법.md) |
+| 5-D | 예측 계산을 맡기는 방식 — 작업자 스레드 하나, 기다리는 요청은 최신 것만 | [ADR 005](docs/decisions/005-예측의-입력과-계산을-다루는-방법.md) |
+| 5-E | 자동 정지 방식 | [확장 2 문서](docs/features/확장2-결말-예측.md) |
+
+ADR은 결정할 때 쓴 기록이고 보고서는 그것을 정리해 다시 쓴 것입니다. 그래서 대안의 수와 이름이 서로 다른 곳이 있습니다. 예를 들어 ADR 004는 세 방법을 비교하지만 보고서 5-B는 직접 호출과 Observer 두 방법으로 줄여 적었습니다.
+
+`B0/S` 규칙을 넣었을 때 드러난 두 문제(새로 짠 예측기의 실수, 원본 `Resident.transition()`의 반환값)는 보고서 5-5절과 [`docs/findings.md`](docs/findings.md)에 있습니다.
+
 ## 프로젝트 구조
 
 ```text
@@ -157,6 +179,7 @@ holub-life/
     ├── decisions/       설계 결정 기록 (ADR)
     ├── experiments/     실험 코드와 실행 방법
     ├── features/        기능별 설계·구현 기록
+    ├── report/          프로젝트 문서(보고서)의 원본과 UML 그림
     └── findings.md      코드 검토와 발견 사항
 ```
 

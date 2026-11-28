@@ -13,19 +13,26 @@
 </table>
 <p>창 아래 윗줄에는 <code>Generation 12 | Cells 34 | Rule B3/S23</code>처럼 세대 수, 살아 있는 세포 수, 현재 규칙을 보여 준다. 예측은 판이나 규칙이 바뀔 때(클릭, Clear, Load, 규칙 변경)만 다시 하고 세대가 진행될 때는 남은 세대 수만 줄인다. 글자색은 결말의 종류가 바뀐 것을 글자를 읽기 전에 알아볼 수 있게 하자는 생각에서 넣었다.</p>
 
+<p>이 확장에서 내린 설계 결정은 다섯 가지다. 미리 돌려 볼 계산(결정 5-A), 규칙 변경 뒤 다시 예측(결정 5-B), 판을 읽는 락(lock)(결정 5-C), 예측 계산을 맡기는 방식(결정 5-D), 자동 정지 방식(결정 5-E)이다. 이 밖에 <code>B0/S</code> 규칙을 넣었을 때 드러난 문제 둘을 고쳤다(5-5절).</p>
+
 <h2>5-2. 기존 코드와의 비교</h2>
-<p>원본에는 결말을 알려 주는 기능도, 세대 수나 세포 수를 보여 주는 곳도 없었다. 더 중요한 것은 화면의 판을 건드리지 않고 같은 배치를 따로 돌려 볼 수단이 없었다는 점이다. 판은 <code>Universe</code>가 만든 하나뿐이고, <code>Cell.create()</code>는 이름과 달리 살아 있는 칸을 옮기지 않고 빈 판을 새로 만든다. <code>Neighborhood</code>에는 <code>static</code> 필드(<code>nestingLevel</code>, <code>readingPermitted</code>)도 있다. <code>static</code> 필드는 객체마다 따로 있는 변수가 아니라 그 클래스의 모든 객체가 하나를 함께 쓰는 변수라서, 판을 하나 더 만들어도 이 값은 두 판이 나눠 쓴다. 그래서 예측용 계산을 새로 만들었다(결정 5-A, 미리 돌려 볼 계산).</p>
+<p>원본에는 결말을 알려 주는 기능도, 세대 수나 세포 수를 보여 주는 곳도 없었다. 더 중요한 것은 <b>화면의 판을 건드리지 않고 같은 배치를 따로 돌려 볼 수단이 없었다</b>는 점이다. 이유는 둘이다.</p>
+<ul>
+  <li>판은 <code>Universe</code>가 만든 하나뿐이고, <code>Cell.create()</code>는 이름과 달리 살아 있는 칸을 옮기지 않고 빈 판을 새로 만든다.</li>
+  <li><code>Neighborhood</code>에는 <code>static</code> 필드(<code>nestingLevel</code>, <code>readingPermitted</code>)가 있다. <code>static</code> 필드는 객체마다 따로 있는 변수가 아니라 그 클래스의 모든 객체가 하나를 함께 쓰는 변수라서, 판을 하나 더 만들어도 이 값은 두 판이 나눠 쓴다.</li>
+</ul>
+<p>그래서 예측용 계산을 새로 만들었다(결정 5-A, 미리 돌려 볼 계산).</p>
 <table>
   <tr><th style="width:22%">클래스</th><th style="width:10%">구분</th><th>하는 일</th></tr>
   <tr><td><code>Generation</code></td><td>새로 만듦</td><td>한 세대에 살아 있는 칸의 좌표와 판 크기. <code>next(Rule)</code>이 다음 세대를 새 객체로 돌려준다. 한 번 만들면 바뀌지 않는다</td></tr>
   <tr><td><code>EndingPredictor</code></td><td>새로 만듦</td><td><code>predict(Generation, Rule)</code>. 지나온 세대를 <code>Map&lt;Generation, Integer&gt;</code>에 기억하며 한도까지 돌려 결말을 판정한다</td></tr>
   <tr><td><code>Ending</code></td><td>새로 만듦</td><td>결말의 종류(<code>Kind</code>), 몇 세대 뒤인지(<code>after</code>), 주기(<code>period</code>)</td></tr>
   <tr><td><code>LiveCellCollector</code></td><td>새로 만듦</td><td>원본의 Store 기능이 쓰는 <code>Cell.Memento</code>를 구현해, 화면의 판에서 살아 있는 칸의 좌표를 읽어 온다</td></tr>
-  <tr><td><code>PredictionRequest</code></td><td>새로 만듦</td><td>같은 잠금 안에서 함께 읽은 판, 규칙, 기준 세대 번호, 변경 번호. 만든 뒤 바뀌지 않는다</td></tr>
+  <tr><td><code>PredictionRequest</code></td><td>새로 만듦</td><td>락(lock)을 건 채 한 번에 읽은 판, 규칙, 기준 세대 번호, 변경 번호. 만든 뒤 바뀌지 않는다</td></tr>
   <tr><td><code>PredictionWorker</code></td><td>새로 만듦</td><td>작업자 스레드 하나로 예측을 계산한다. 기다리는 요청은 최신 것 하나만 남긴다</td></tr>
   <tr><td><code>StatusLine</code></td><td>새로 만듦</td><td>창 아래 두 줄의 글자와 색을 만든다. 옛 결과를 버리고 남은 세대를 줄이며 결말에 도달했는지(<code>isFinished()</code>) 답한다. Swing을 쓰지 않는다</td></tr>
-  <tr><td><code>Universe</code></td><td>고침</td><td>잠금(<code>boardLock</code>)과 두 번호, 규칙 변경 메서드 <code>changeRule()</code>, 판 읽기 <code>readBoard()</code>, 예측 요청, 상태 표시 칸, 자동 정지</td></tr>
-  <tr><td><code>Resident</code></td><td>고침</td><td><code>transition()</code>이 "바뀌었으면 true"를 돌려주게 고쳤다 (결정 5-F, 화면 갱신 버그)</td></tr>
+  <tr><td><code>Universe</code></td><td>고침</td><td>락(lock)(<code>boardLock</code>)과 두 번호, 규칙 변경 메서드 <code>changeRule()</code>, 판 읽기 <code>readBoard()</code>, 예측 요청, 상태 표시 칸, 자동 정지</td></tr>
+  <tr><td><code>Resident</code></td><td>고침</td><td><code>transition()</code>이 "바뀌었으면 true"를 돌려주게 고쳤다 (5-5절)</td></tr>
   <tr><td><code>Life</code></td><td>고침</td><td>창 아래(<code>BorderLayout.SOUTH</code>)에 상태 표시를 붙이는 한 줄</td></tr>
   <tr><td><code>Clock</code>, <code>Cell</code></td><td>그대로</td><td>자동 정지도 원본 <code>Clock.stop()</code>을 부를 뿐 <code>Clock</code>은 고치지 않았다</td></tr>
 </table>
@@ -34,7 +41,12 @@
   <img src="fig5-1-predict-class.svg" alt="확장 2 클래스 다이어그램">
   <figcaption>그림 5-1. 확장 2의 클래스. 파란 테두리는 새로 만든 클래스</figcaption>
 </figure>
-<p>그림 아래쪽의 <code>EndingPredictor</code>, <code>Generation</code>, <code>Ending</code>은 <code>Universe</code>와 Swing에 의존하지 않는다. <code>EndingPredictor</code>는 <code>Generation</code>을 되풀이해 진행시키고 결과를 <code>Ending</code>으로 만들며, <code>Generation</code>은 확장 1에서 만든 <code>Rule</code>로 다음 세대를 계산한다. 예측의 핵심이 화면과 떨어져 있어서 6장의 테스트를 창 없이 쓸 수 있었다. 화면 쪽과 계산 쪽을 오가는 것은 <code>PredictionRequest</code> 하나다. 같은 잠금 안에서 읽은 판, 규칙, 두 번호를 한 객체에 묶어 넘기기 때문에 작업자 스레드는 계산하는 동안 <code>Universe</code>의 필드를 다시 읽지 않는다. 결과를 받는 <code>StatusLine</code>도 그 요청을 함께 받아서 이 결과가 지금 판의 것인지 가린다. 왼쪽 위의 <code>LiveCellCollector</code>는 원본의 <code>Cell.Memento</code>를 구현했다. 그래서 판을 읽으려고 원본 <code>Cell</code>이나 <code>Neighborhood</code>를 고칠 필요가 없었다.</p>
+<p>그림에서 볼 곳은 셋이다.</p>
+<ul>
+  <li><b>계산 쪽은 화면을 모른다.</b> 아래쪽의 <code>EndingPredictor</code>, <code>Generation</code>, <code>Ending</code>은 <code>Universe</code>와 Swing에 의존하지 않는다. <code>EndingPredictor</code>는 <code>Generation</code>을 되풀이해 진행시키고 결과를 <code>Ending</code>으로 만들며, <code>Generation</code>은 확장 1에서 만든 <code>Rule</code>로 다음 세대를 계산한다. 그래서 6장의 테스트를 창 없이 쓸 수 있었다.</li>
+  <li><b>화면 쪽과 계산 쪽을 오가는 것은 <code>PredictionRequest</code> 하나다.</b> 락(lock)을 건 채 한 번에 읽은 판, 규칙, 두 번호를 한 객체에 묶어 넘기기 때문에 작업자 스레드는 계산하는 동안 <code>Universe</code>의 필드를 다시 읽지 않는다. 결과를 받는 <code>StatusLine</code>도 그 요청을 함께 받아서 이 결과가 지금 판의 것인지 가린다.</li>
+  <li><b>판을 읽으려고 원본을 고치지 않았다.</b> 왼쪽 위의 <code>LiveCellCollector</code>가 원본의 <code>Cell.Memento</code>를 구현했기 때문에 <code>Cell</code>이나 <code>Neighborhood</code>를 고칠 필요가 없었다.</li>
+</ul>
 
 <h2>5-3. 적용한 설계 원칙과 원본 패턴의 활용</h2>
 <p>확장 2에 새로 적용한 GoF 패턴은 없다. 규칙 변경 알림에 Observer를 쓰는 안을 검토했지만 고르지 않았다(결정 5-B, 규칙 변경 뒤 다시 예측). 대신 확장 1에서 만든 구조와 원본의 패턴을 그대로 활용했고 설계는 다음 원칙에 기대고 있다.</p>
@@ -46,7 +58,7 @@
   <tr><td>Memento 통로의 재사용</td><td>판을 읽을 때 원본 Store 기능의 <code>transfer(…, Cell.STORE)</code>와 <code>Cell.Memento</code>를 쓴다. 상태를 저장하고 되돌리는 Memento를 새로 적용한 것은 아니고 읽기에만 쓴다</td></tr>
   <tr><td>모델과 UI의 분리</td><td><code>Generation</code>, <code>EndingPredictor</code>는 예측 계산(모델)이라 Swing도 <code>Universe</code>도 모른다. <code>StatusLine</code>은 화면에 띄울 글자와 색을 정하는 표시 쪽 논리지만, Swing 컴포넌트를 쓰지 않고 글자와 색 값만 만들게 했다. 셋 모두 창 없이 JUnit으로 시험한다. 과제 지시문의 "모델을 UI와 분리하여 독립적으로 테스팅"에 해당한다. 프로그램 전체를 MVC로 나눈 것은 아니다</td></tr>
   <tr><td>단일 책임 원칙</td><td>예측 계산(<code>EndingPredictor</code>)은 결말의 판정 기준이 바뀔 때, 작업 관리(<code>PredictionWorker</code>)는 스레드를 다루는 방식이 바뀔 때, 화면 글자 만들기(<code>StatusLine</code>)는 보여 주는 문구나 색이 바뀔 때 고친다. 고칠 이유가 서로 다른 셋을 처음부터 <code>Universe</code> 밖의 클래스로 나눠 두어, 예를 들어 문구나 색을 바꿀 때는 <code>StatusLine</code>만 고치면 된다. 나눈 직접적인 이유는 화면에 묶인 <code>Universe</code> 안에 두면 JUnit으로 시험하기 어렵다는 것이었다 (ADR 005 5절)</td></tr>
-  <tr><td>바뀌지 않는 객체</td><td><code>Generation</code>과 <code>PredictionRequest</code>는 만든 뒤 바뀌지 않는다. 그래서 잠금 밖의 작업자 스레드가 안전하게 계산할 수 있고, <code>Generation</code>을 <code>Map</code>의 키로 쓸 수 있다</td></tr>
+  <tr><td>바뀌지 않는 객체</td><td><code>Generation</code>과 <code>PredictionRequest</code>는 만든 뒤 바뀌지 않는다. 그래서 <code>synchronized</code> 블록 밖의 작업자 스레드가 안전하게 계산할 수 있고, <code>Generation</code>을 <code>Map</code>의 키로 쓸 수 있다</td></tr>
 </table>
 
 <h2>5-4. 설계 결정과 대안</h2>
@@ -54,118 +66,159 @@
   <tr><th style="width:10%">번호</th><th style="width:34%">주제</th><th>고른 것</th></tr>
   <tr><td>5-A</td><td>미리 돌려 볼 계산</td><td>좌표와 <code>Rule</code>로 계산하는 새 클래스 <code>Generation</code></td></tr>
   <tr><td>5-B</td><td>규칙 변경 뒤 다시 예측</td><td><code>Universe</code>의 메서드 하나(<code>changeRule()</code>)에 모은다</td></tr>
-  <tr><td>5-C</td><td>판을 읽는 잠금</td><td>판을 바꾸고 읽는 모든 길에 같은 잠금</td></tr>
-  <tr><td>5-D</td><td>예측할 스레드</td><td>작업자 스레드 하나, 기다리는 요청은 최신 것만</td></tr>
-  <tr><td>5-E</td><td>옛 계산 처리</td><td>끝까지 두고 결과만 버린다</td></tr>
-  <tr><td>5-F</td><td>화면 갱신 버그</td><td>원본 <code>Resident.transition()</code>의 반환값을 고친다</td></tr>
-  <tr><td>5-G</td><td>자동 정지 방식</td><td>소멸·정지에서만, 세대마다 확인, Swing 스레드에서 멈춘다</td></tr>
+  <tr><td>5-C</td><td>판을 읽는 락(lock)</td><td>판을 바꾸거나 읽는 모든 곳에 락(lock) 하나를 건다</td></tr>
+  <tr><td>5-D</td><td>예측 계산을 맡기는 방식</td><td>작업자 스레드 하나를 재사용하고, 기다리는 요청은 최신 것만 남기고, 옛 계산은 끝까지 두고 결과만 버린다</td></tr>
+  <tr><td>5-E</td><td>자동 정지 방식</td><td>소멸·정지에서만, 세대마다 확인, Swing 스레드에서 멈춘다</td></tr>
 </table>
 
 <h3>결정 5-A. 미리 돌려 볼 계산: 원본 판을 하나 더 쓸까, 새 클래스를 만들까</h3>
+<p><b>문제.</b> 결말을 예측하려면 지금 판의 배치를 화면보다 앞서 여러 세대 돌려 봐야 한다. 화면의 판은 그대로 두어야 하므로 따로 돌릴 것이 필요했다.</p>
+<figure class="alt">
+  <img src="fig5-2a-forward.svg" alt="결정 5-A의 두 방법을 나란히 그린 클래스 다이어그램">
+  <figcaption>그림 5-2. 결정 5-A의 두 방법</figcaption>
+</figure>
+<p>가에서는 화면의 판과 예측용 판이 같은 <code>Neighborhood</code> 클래스의 <code>static</code> 필드를 함께 쓴다. 나에서는 예측이 <code>Neighborhood</code>를 거치지 않고 <code>Generation</code>과 <code>Rule</code>만으로 끝난다.</p>
 <table>
   <tr><th style="width:18%">대안</th><th>구현 방법</th><th style="width:26%">장점</th><th style="width:30%">단점</th></tr>
   <tr><td>가. <code>Neighborhood</code> 판을 하나 더</td><td><code>Universe</code>처럼 판을 하나 더 만들고 배치를 <code>userClicked()</code>로 옮겨 놓은 뒤 원본 코드로 진행한다</td><td>세대를 진행하는 코드가 한 벌이라 계산이 어긋날 일이 없다</td><td><code>static</code> 필드를 판끼리 함께 써서 두 판이 다른 스레드에서 돌면 값이 틀어진다. <code>userClicked()</code>를 다른 용도로 쓴다</td></tr>
   <tr><td class="chosen">나. 좌표와 <code>Rule</code>로 계산하는 새 클래스</td><td class="chosen">살아 있는 칸의 좌표와 판 크기를 담고, <code>next(rule)</code>이 칸마다 이웃을 세어 <code>rule.nextState()</code>를 부른다</td><td class="chosen">함께 쓰는 변수가 없다. 확장 1의 <code>Rule</code>을 그대로 쓴다. 화면 없이 JUnit으로 시험한다</td><td class="chosen">진행 코드가 두 벌이 되어, 둘이 같다는 것을 테스트로 지켜야 한다. 판 끝 처리를 따로 맞춰야 한다</td></tr>
 </table>
-<p><b>정한 방법.</b> 위 표의 장단점만으로 정하지 않고, 두 방법을 작게 만들어 같은 배치에 돌려 본 결과로 정했다. 결말은 둘이 같았다(한 칸 1세대 뒤 소멸, Block 처음부터 정지, Blinker 주기 2, Glider 247세대 뒤 정지, 무작위 판 미확정). 무작위 판 세 개를 300세대 돌렸을 때도 세대마다 칸의 위치까지 같았다. 차이는 스레드에서 났다. 가의 판 둘을 서로 다른 스레드에서 300세대씩 동시에 돌렸더니 20번 중 20번 <code>nestingLevel</code>이 처음 값 −1로 돌아오지 않았고(−24에서 −87), 12번은 <code>readingPermitted</code>가 <code>false</code>로 남았다. 같은 스레드에서 번갈아 돌리면 문제가 없었다. 이 프로그램은 세대 진행을 시계 스레드에서, 클릭과 메뉴를 Swing 스레드에서 처리하므로 가를 쓰려면 원본 <code>Neighborhood</code>를 또 고치거나 예측 스레드를 제한해야 했다.</p>
-<p><b>선택: 나</b>(클래스 이름 <code>Generation</code>). 이유는 셋이다. 가는 스레드에서 값이 틀어졌다. 확장 1에서 <code>Resident</code> 밖으로 뺀 <code>Rule</code>을 예측에서도 그대로 쓴다. 화면 없이 테스트할 수 있다.</p>
-<p><b>포기한 것과 지킨 방법.</b> 진행 코드가 한 벌인 것과 속도를 포기했다. 같은 조건에서 500세대를 진행만 시켰을 때 Blinker 판은 <code>Neighborhood</code> 약 40ms에 <code>Generation</code> 약 190ms, 무작위 30% 판은 약 57ms에 약 350ms였다. 두 쪽 모두 매 세대 4,096칸을 다 계산하지만(<code>Generation</code>은 이웃이 0개여도 태어나는 <code>B0</code> 규칙 때문에, 원본 판은 결정 4-C 때문에), <code>Generation</code>은 칸마다 좌표 객체(<code>Point</code>)를 새로 만들고 집합에서 찾아 이웃을 센다. 원본 판은 이웃 칸을 배열에서 바로 꺼낸다. 코드가 두 벌인 위험은 <code>GenerationMatchesBoardTest</code>가 지킨다. 같은 배치를 실제 판과 <code>Generation</code>에 놓고 매 세대 칸의 위치를 비교한다. 이 테스트가 실제로 어긋남을 잡는지 보려고 <code>Generation</code>을 판 끝이 반대편과 이어지게 일부러 고쳤더니, 이 비교 테스트와 <code>GenerationTest</code>의 판 끝 테스트를 합해 6개가 실패했다.</p>
+<p><b>선택: 나</b>(클래스 이름 <code>Generation</code>). 이유는 셋이다.</p>
+<ol>
+  <li><b>가는 화면의 판과 동시에 돌릴 수 없다.</b> 예측은 화면의 판이 시계 스레드에서 도는 동안 다른 스레드에서 계산된다. 그런데 <code>Neighborhood</code>에는 모든 판이 함께 쓰는 <code>static</code> 필드가 있어서 판 둘이 동시에 돌면 그 값을 서로 덮어쓴다. 판 둘을 서로 다른 스레드에서 300세대씩 돌려 보니 20번 모두 <code>nestingLevel</code>이 틀어졌고 12번은 <code>readingPermitted</code>가 <code>false</code>로 남았다. 이 값이 <code>false</code>이면 원본은 화면을 그리지 않는다. 한 스레드에서 하나씩 돌릴 때는 문제가 없었고 그때 두 방법의 예측 결과는 같았다.</li>
+  <li><b>확장 1의 <code>Rule</code>을 그대로 쓴다.</b> <code>Generation</code>도 <code>Rule</code>에게 물어 다음 세대를 계산한다. 그래서 규칙을 바꾸면 화면의 판과 예측이 같은 규칙을 따른다.</li>
+  <li><b>화면 없이 테스트할 수 있다.</b> 좌표와 <code>Rule</code>만 있으면 되므로 창을 띄우지 않고 JUnit으로 시험한다.</li>
+</ol>
+<p><b>포기한 것은 둘이다.</b></p>
+<ul>
+  <li><b>코드가 두 벌이 된다.</b> 세대를 넘기는 계산이 원본 판과 <code>Generation</code> 양쪽에 있어서 둘이 어긋나면 예측이 틀린다. 그래서 같은 배치를 양쪽에 놓고 매 세대 칸의 위치를 비교하는 테스트(<code>GenerationMatchesBoardTest</code>)를 두었다. <code>Generation</code>을 일부러 틀리게 고치자 테스트 6개가 실패해, 이 테스트가 어긋남을 잡는다는 것을 확인했다.</li>
+  <li><b>원본 판보다 느리다.</b> 500세대를 진행시켰을 때 Blinker 판은 약 40ms 대 190ms, 무작위 30% 판은 약 57ms 대 350ms였다. <code>Generation</code>은 칸마다 좌표 객체를 새로 만들어 집합에서 이웃을 찾고, 원본 판은 이웃 칸을 배열에서 바로 꺼내기 때문이다.</li>
+</ul>
 
-<h3>결정 5-B. 규칙 변경 뒤 다시 예측: 자리마다 부를까, 메서드 하나에 모을까, Observer로 알릴까</h3>
+<h3>결정 5-B. 규칙 변경 뒤 다시 예측: 직접 부를까, Observer로 알릴까</h3>
+<p><b>문제.</b> 예측은 지금 판과 지금 규칙으로 계산한 것이라 규칙이 바뀌면 다시 해야 한다. 규칙을 바꾸는 메뉴는 셋(Conway, HighLife, Custom)이고, 어느 것으로 바꾸든 다시 예측이 빠지지 않아야 한다.</p>
+<figure class="alt">
+  <img src="fig5-3a-repredict.svg" alt="결정 5-B의 두 방법을 나란히 그린 클래스 다이어그램">
+  <figcaption>그림 5-3. 결정 5-B의 두 방법</figcaption>
+</figure>
+<p>가는 규칙을 바꾼 쪽이 다시 예측을 직접 부르고, 나는 <code>RuleHolder</code>가 통지로 알린다. 나에서는 <code>RuleHolder</code>에 구독 관리가 더해지고 원본 <code>Publisher</code>가 끼어든다.</p>
 <table>
   <tr><th style="width:18%">대안</th><th>구현 방법</th><th style="width:26%">장점</th><th style="width:30%">단점</th></tr>
-  <tr><td>가. 자리마다 적는다</td><td>메뉴 세 곳의 <code>ruleHolder.change()</code> 뒤에 다시 예측하라는 호출을 한 줄씩 적는다</td><td>새로 만드는 것이 없다</td><td>같은 줄이 세 곳에 반복된다. 메뉴를 더하면서 빠뜨리면 화면이 틀린 채로 남는다</td></tr>
-  <tr><td class="chosen">나. <code>Universe</code>의 메서드 하나</td><td class="chosen"><code>changeRule(Rule)</code>이 규칙을 바꾸고 이어서 다시 예측을 요청한다. 메뉴는 이 메서드만 부른다</td><td class="chosen">규칙을 바꾸는 길이 하나가 된다. 판이 바뀌는 경우(클릭, Clear, Load)도 <code>Universe</code>가 처리하므로 다시 예측 요청이 한 클래스에 모인다</td><td class="chosen">규칙 변경과 예측을 잇는 책임이 <code>Universe</code>에 남는다. 나중 코드가 이 메서드를 거치지 않으면 빠진다</td></tr>
-  <tr><td>다. Observer</td><td><code>RuleHolder.change()</code>가 구독자에게 알린다. 원본 <code>Publisher</code>를 쓸 수 있다</td><td>어디서 규칙을 바꾸든 통지가 간다. 통지가 가는지를 <code>RuleHolder</code>만으로 시험할 수 있다</td><td><code>RuleHolder</code>를 고치고 구독 관리가 생긴다. 판이 바뀌는 경우는 통지로 오지 않아 다시 예측하게 하는 길이 둘이 된다</td></tr>
+  <tr><td class="chosen">가. 직접 부른다 (<code>Universe</code>의 메서드 하나)</td><td class="chosen"><code>changeRule(Rule)</code>이 규칙을 바꾸고 이어서 다시 예측을 요청한다. 메뉴 셋은 이 메서드만 부른다</td><td class="chosen">규칙을 바꾸는 길이 하나가 된다. 판이 바뀌는 경우(클릭, Clear, Load)도 <code>Universe</code>가 처리하므로 다시 예측 요청이 한 클래스에 모인다</td><td class="chosen">규칙 변경과 예측을 잇는 책임이 <code>Universe</code>에 남는다. 나중 코드가 이 메서드를 거치지 않으면 빠진다</td></tr>
+  <tr><td>나. 통지로 알린다 (Observer)</td><td><code>RuleHolder.change()</code>가 구독자에게 알린다. 원본 <code>Publisher</code>를 쓸 수 있다</td><td>어디서 규칙을 바꾸든 통지가 간다. 통지가 가는지를 <code>RuleHolder</code>만으로 시험할 수 있다</td><td><code>RuleHolder</code>를 고치고 구독 관리가 생긴다. 판이 바뀌는 경우는 통지로 오지 않아 다시 예측하게 하는 길이 둘이 된다</td></tr>
 </table>
-<p><b>정한 방법.</b> 처음에는 가와 다만 작게 만들어 돌렸고 가에 일부러 한 줄을 빠뜨린 결과만 보면 다가 나아 보였다. 다시 검토하면서 빠진 대안 나가 있다는 것을 알았다. 셋을 같이 돌리자(<code>docs/experiments/RuleChangeDemo.java</code>) 나도 다와 같은 결과를 냈다. 가의 틀린 결과는 호출이 여러 곳에 흩어졌을 때의 위험을 보여 줄 뿐, 직접 부르는 방식 전체가 틀린다는 뜻이 아니었다.</p>
-<p><b>선택: 나.</b> <code>ruleHolder.change()</code>를 부르는 곳은 모두 <code>Universe</code> 안이고 <code>ruleHolder</code>는 <code>Universe</code>의 <code>private final</code> 필드다. 다가 막아 주는 "어디서 바꾸든"의 위험이 지금은 한 클래스 안의 일이다. 판이 바뀌는 경우도 <code>Universe</code>가 처리하므로, 나를 고르면 다시 예측 요청이 한 클래스에 모이고 다를 골라도 판 쪽은 직접 호출로 남는다.</p>
-<p>원본 <code>Universe</code>가 클릭, 메뉴, 시계에서 오는 일을 모두 받아 처리하고 있어서, 규칙 변경도 같은 곳에 둔 것이다. 규칙을 바꾸는 곳이 <code>Universe</code> 밖에 생기면 다를 다시 검토한다.</p>
+<p><b>선택: 가.</b> 두 방법을 작게 만들어 같이 돌려 보니 규칙을 바꾼 뒤의 결과는 같았다(<code>docs/experiments/RuleChangeDemo.java</code>. 이 파일에는 메뉴마다 따로 적는 방법도 함께 들어 있다). 결과가 같으므로 구조가 단순한 쪽을 골랐다. 이유는 둘이다.</p>
+<ol>
+  <li><b>Observer의 장점이 필요한 상황이 아니다.</b> Observer는 규칙을 여러 곳에서 바꿔도 알림이 빠지지 않게 해 준다. 그런데 이 프로그램에서 규칙을 바꾸는 곳은 <code>Universe.changeRule()</code> 한 곳뿐이다. <code>ruleHolder</code>는 <code>Universe</code>의 <code>private final</code> 필드이고 다른 클래스에는 <code>change()</code>를 부르는 코드가 없다.</li>
+  <li><b>Observer를 써도 직접 호출이 남는다.</b> 다시 예측해야 하는 경우는 규칙 변경만이 아니다. 클릭, Clear, Load로 판이 바뀔 때도 해야 하고 이것도 <code>Universe</code>가 처리한다. 이쪽은 규칙의 통지로 오지 않으므로, Observer를 쓰면 통지와 직접 호출 두 방식이 섞인다. 가를 고르면 모두 <code>Universe</code>의 직접 호출로 통일된다.</li>
+</ol>
+<p><b>다시 볼 때.</b> 규칙을 바꾸는 곳이 <code>Universe</code> 밖에 생기면 Observer를 다시 검토한다.</p>
 
-<h3>결정 5-C. 판을 읽는 잠금: 같은 잠금을 어디까지 걸까</h3>
-<p><b>문제.</b> 세대 진행은 시계 스레드, 클릭과 메뉴는 Swing 스레드에서 일어난다. (Go &gt; Tick으로 한 세대씩 넘길 때는 메뉴를 처리하는 Swing 스레드가 직접 진행한다. 같은 잠금을 쓰므로 이 경우도 겹치지 않는다.) <code>transition()</code>은 칸을 하나씩 차례로 바꾸므로 그 도중에 판을 읽으면 일부는 이번 세대이고 일부는 다음 세대인, 어느 세대의 판도 아닌 판을 읽을 수 있다.</p>
-<table>
-  <tr><th style="width:18%">대안</th><th>방식</th><th style="width:36%">남는 문제</th></tr>
-  <tr><td>가</td><td>잠금 없이 읽는다</td><td>세대가 넘어가는 도중의 판을 읽는다</td></tr>
-  <tr><td>나</td><td>세대 진행, 판 읽기, 규칙 변경에만 같은 잠금을 건다</td><td>클릭·Clear·Load가 세대 계산 도중에 판을 바꿀 수 있다</td></tr>
-  <tr><td class="chosen">다</td><td class="chosen">판이나 규칙을 바꾸거나 예측·저장을 위해 읽는 모든 길에 같은 잠금(<code>boardLock</code>)을 건다</td><td class="chosen">잠금을 잡는 동안 다른 쪽이 잠깐 기다린다</td></tr>
+<h3>결정 5-C. 판을 읽는 락(lock): 어디에 걸고 어디에 걸지 않나</h3>
+<p><b>문제.</b> 예측 계산은 복사본(<code>Generation</code>)으로 하므로 화면의 판과 무관하다. 락(lock)이 필요한 것은 그 복사본을 만들려고 화면의 판을 읽는 순간이다. 세대 진행은 시계 스레드, 클릭과 메뉴는 Swing 스레드에서 일어난다. <code>transition()</code>은 칸을 하나씩 차례로 바꾸므로 그 도중에 판을 읽으면 일부는 이번 세대이고 일부는 다음 세대인, 어느 세대의 판도 아닌 판을 읽을 수 있다.</p>
+<p><b>확인한 것.</b> 한 스레드가 무작위 판을 300세대 진행하는 동안 다른 스레드가 판을 계속 읽게 했다(<code>docs/experiments/Snapshot.java</code>). 락(lock)이 없을 때는 3,340번 중 238번, 4,631번 중 179번, 3,725번 중 171번 어느 세대의 판도 아닌 판을 읽었고 락(lock)이 있을 때는 세 번 모두 0번이었다.</p>
+<p><b>정한 것.</b> 판이나 규칙을 바꾸거나 읽는 구간에 모두 락(lock) 하나(<code>boardLock</code>)를 건다. 여러 방법 가운데 고른 것이 아니라 맞게 동작하려면 필요한 것이다. 한 곳이라도 빠지면 그 길로 어긋난 판이 들어온다. 빠뜨리기 쉬운 곳이 둘 있었다.</p>
+<ul>
+  <li><b>클릭·Clear·Load.</b> 이 셋도 판을 바꾸므로 세대 계산 도중에 끼어들 수 있다. <code>doLoad()</code>가 처음에 부르는 <code>Clock.stop()</code>은 다음 세대가 시작되지 않게 할 뿐 이미 돌고 있는 세대가 끝나기를 기다리지 않는다는 것을 코드에서 확인했다.</li>
+  <li><b>세대 진행의 계산과 반영.</b> 둘을 한 <code>synchronized</code> 블록에 묶어야 한다. <code>Resident</code>가 계산하는 도중에 규칙이 바뀌면 한 세대가 두 규칙으로 계산될 수 있다. <code>RuleHolder</code>의 <code>volatile</code>은 바뀐 규칙이 다른 스레드에 보이는 것만 보장하고 이것은 막지 못한다.</li>
+</ul>
+<p><b>락(lock)을 건 구간.</b> 락(lock)은 <code>Universe</code>의 필드 <code>boardLock</code> 하나이고, 락(lock)을 건 구간(<code>synchronized(boardLock)</code> 블록)은 모두 <code>Universe</code> 안에 있다. <code>Neighborhood</code>, <code>Resident</code>, <code>RuleHolder</code>는 락(lock)을 모른다. 이들을 만지는 길이 모두 <code>Universe</code>를 거치고 <code>Universe</code>가 그때마다 락(lock)을 건다.</p>
+<table class="compact">
+  <tr><th style="width:26%">락(lock)을 건 구간</th><th>그 안에서 하는 일</th></tr>
+  <tr><td>세대 진행</td><td>계산(<code>figureNextState</code>)과 반영(<code>transition</code>)을 묶어서 하고 판을 읽는다</td></tr>
+  <tr><td>칸 클릭</td><td>칸을 뒤집고 판을 읽는다</td></tr>
+  <tr><td>Clear</td><td>판을 비우고 세대 번호를 0으로 하고 판을 읽는다</td></tr>
+  <tr><td>Load</td><td>판을 비우고 세대 번호를 0으로 한다. 파일을 읽은 뒤 다시 락(lock)을 걸고 그 내용을 판에 넣고 판을 읽는다 (두 번 건다)</td></tr>
+  <tr><td>Store</td><td>저장하려고 판을 읽는다</td></tr>
+  <tr><td>규칙 변경 (<code>changeRule</code>)</td><td>규칙을 바꾸고 판을 읽는다</td></tr>
+  <tr><td>프로그램 시작</td><td>첫 예측을 위해 판을 읽는다</td></tr>
 </table>
-<p><b>확인한 것.</b> 한 스레드가 무작위 판을 300세대 진행하는 동안 다른 스레드가 판을 계속 읽게 했다(<code>docs/experiments/Snapshot.java</code>). 잠금이 없을 때는 3,340번 중 238번, 4,631번 중 179번, 3,725번 중 171번 어느 세대의 판도 아닌 판을 읽었고 잠금이 있을 때는 세 번 모두 0번이었다.</p>
-<p><b>선택: 다.</b> 처음에는 나로 하려 했다. 다시 검토하면서 클릭·Clear·Load가 빠졌다는 것을 알았고, <code>doLoad()</code>가 처음에 부르는 <code>Clock.stop()</code>은 다음 세대가 시작되지 않게 할 뿐 이미 돌고 있는 세대가 끝나기를 기다리지 않는다는 것을 코드에서 확인했다. 또 세대 진행은 계산과 반영을 묶어서 잠가야 한다. <code>Resident</code>가 계산하는 도중에 규칙이 바뀌면 한 세대가 두 규칙으로 계산될 수 있는데, <code>RuleHolder</code>의 <code>volatile</code>은 바뀐 규칙이 다른 스레드에 보이는 것만 보장하고 이것은 막지 못한다. 잠금이 보장하는 것은 판을 읽는 쪽이 세대가 진행되기 전이나 뒤의 일관된 판을 읽는다는 것이다. 화면을 그리는 쪽(<code>paint</code>, <code>refreshNow</code>)은 이 잠금을 잡지 않고 원본의 <code>readingPermitted</code> 장치를 그대로 쓴다. 파일 선택 창, 파일 읽기·쓰기, 예측 계산은 잠금 밖에서 한다.</p>
+<p><b><code>synchronized</code> 블록 밖에서 하는 일.</b> 예측 계산은 복사본으로 하고 오래 걸리므로 <code>synchronized</code> 블록 밖에서 한다. 파일 선택 창과 파일 읽기·쓰기도 <code>synchronized</code> 블록 밖이다. 화면을 그리는 쪽(<code>paint</code>, <code>refreshNow</code>)은 이 락(lock)을 걸지 않고 원본의 <code>readingPermitted</code> 장치를 그대로 쓴다.</p>
+<p><b>락(lock)이 보장하는 것.</b> 판을 읽는 쪽은 세대가 진행되기 전이나 뒤의 일관된 판을 읽는다.</p>
 
-<h3>결정 5-D. 예측할 스레드: 그 자리에서, 요청마다 새로, 작업자 하나</h3>
-<p><b>문제.</b> 예측은 오래 걸릴 수 있다. <code>EndingPredictor</code>(한도 500)로 재 보니 Blinker는 2~4ms였지만 칸이 다섯 개뿐인 Glider는 84~343ms, 결말이 안 나오는 무작위 판은 약 3초가 걸렸다(컴퓨터 부하가 큰 상태라 숫자는 참고로만 쓴다). Swing 스레드에서 계산하면 그동안 클릭과 그리기가 멈춘다.</p>
-<table>
-  <tr><th style="width:18%">대안</th><th>방식</th><th style="width:36%">남는 문제</th></tr>
-  <tr><td>가</td><td>클릭·메뉴를 처리한 Swing 스레드가 그 자리에서 계산한다</td><td>계산이 끝날 때까지 클릭과 그리기가 멈춘다</td></tr>
-  <tr><td>나</td><td>요청마다 스레드를 새로 만든다</td><td>계산이 여러 개 겹친다</td></tr>
-  <tr><td>다</td><td>작업자 하나가 요청을 들어온 순서대로 처리한다</td><td>쌓인 옛 요청을 다 처리할 때까지 최신 예측이 기다린다</td></tr>
-  <tr><td class="chosen">라</td><td class="chosen">작업자 하나가 계산하고 기다리는 요청은 가장 최신 것 하나만 남긴다</td><td class="chosen">늦게 끝난 옛 결과를 가려내는 장치가 필요하다</td></tr>
+<h3>결정 5-D. 예측 계산을 맡기는 방식</h3>
+<p><b>문제.</b> 예측은 오래 걸릴 수 있다. <code>EndingPredictor</code>(한도 500)로 재 보니 Blinker는 1ms였지만 칸이 다섯 개뿐인 Glider는 약 70ms, 결말이 안 나오는 무작위 판은 0.4~0.8초가 걸렸다(<code>docs/experiments/PredictTime.java</code>. 한 컴퓨터에서 잰 값이다). 클릭을 처리하는 Swing 스레드가 이 계산까지 하면 그동안 클릭과 그리기가 멈추므로 계산은 다른 스레드에 맡긴다. 그러면서 네 가지를 차례로 정했다. 하나를 정하면 그 때문에 다음 문제가 생겼다.</p>
+<table class="compact">
+  <tr><th style="width:4%"></th><th style="width:25%">생긴 문제</th><th style="width:23%">선택지</th><th>고른 것과 이유</th></tr>
+  <tr><td>1</td><td>계산을 맡길 스레드를 어떻게 만들까</td><td>① 요청마다 새로 만든다<br>② 하나를 재사용한다</td><td><b>② 하나를 재사용한다.</b> 클릭이 잇따르면 ①은 그 수만큼 계산이 동시에 돈다. 필요한 것은 마지막 클릭의 예측 하나뿐이다</td></tr>
+  <tr><td>2</td><td>스레드가 하나라서, 계산하는 중에 온 요청이 밀린다</td><td>① 들어온 순서대로 모두 계산한다<br>② 최신 것 하나만 남긴다</td><td><b>② 최신 것 하나만 남긴다.</b> 앞의 요청은 이미 지나간 판의 것이다. ①은 쓸 데 없는 계산을 다 한 뒤에야 지금 판의 예측을 낸다</td></tr>
+  <tr><td>3</td><td>밀린 요청은 버렸지만, 이미 계산을 시작한 옛 요청 하나가 남는다</td><td>① 중간에 멈춘다<br>② 끝까지 두고 결과만 버린다</td><td><b>② 끝까지 둔다.</b> ①은 새 예측을 바로 시작할 수 있지만 <code>EndingPredictor</code>가 세대마다 취소 신호를 확인하게 고쳐야 하고 취소된 경우의 코드와 테스트가 생긴다. 첫 구현에서는 예측기를 계산만 하도록 단순하게 두었다. 대가로 새 예측은 옛 계산이 끝날 때까지 기다린다</td></tr>
+  <tr><td>4</td><td>끝까지 둔 옛 계산의 결과가 늦게 도착한다. 그대로 띄우면 지금 판과 맞지 않는다</td><td>① 요청에 번호 하나를 붙인다<br>② 두 개의 번호를 붙인다</td><td><b>② 두 개의 번호.</b> 변경 번호 하나만 붙이면 최신 요청의 결과인지는 알 수 있지만, 그 답이 몇 세대 때의 판에서 나온 것인지는 알 수 없다. 그래서 세대 번호도 함께 붙여, 그사이 지난 세대만큼 남은 세대를 줄인다. 세대가 넘어갈 때도 변경 번호를 올리는 방법은 자동 진행 중에 예측이 계속 버려져서 쓸 수 없다</td></tr>
 </table>
-<p><b>선택: 라.</b> 나와 다는 남는 문제가 구조에서 바로 보여 돌려 보지 않고 라와 비교만 했다. 옛 결과를 가려내려고 번호를 두 가지 둔다. <b>변경 번호</b>는 클릭, Clear, Load, 규칙 변경 때 올린다. 예측의 출발점이 바뀌었다는 뜻이다. <b>세대 번호</b>는 같은 규칙으로 한 세대 진행할 때 올린다. 이미 예측한 길을 한 걸음 따라갔다는 뜻이다. 처음에는 세대가 진행될 때도 변경 번호를 올리려 했는데, 그러면 자동 진행 중에는 계산이 끝날 때마다 번호가 달라져 있어 예측이 계속 버려진다는 것을 알고 둘로 나눴다. 결과는 Swing 스레드에서 변경 번호를 다시 확인한다. 다르면 버리고 같으면 그사이 진행한 세대만큼 남은 세대를 줄여서 띄운다. 예를 들어 10세대에서 "5세대 뒤 소멸"을 예측했는데 결과가 13세대에 도착하면 "2세대 뒤 소멸"이다.</p>
-
-<h3>결정 5-E. 옛 계산 처리: 끝까지 둘까, 중간에 멈출까</h3>
-<table>
-  <tr><th style="width:18%">대안</th><th>방식</th><th style="width:36%">대가</th></tr>
-  <tr><td class="chosen">가</td><td class="chosen">끝까지 돌게 두고 결과만 버린다</td><td class="chosen">새 예측은 옛 계산의 남은 시간에 자기 계산 시간을 더한 만큼 기다린다</td></tr>
-  <tr><td>나</td><td>협력적 취소: <code>predict</code>가 세대마다 그만두라는 신호를 확인하고 빠져나온다</td><td><code>EndingPredictor</code>를 고치고 취소된 경우를 다루는 코드와 테스트가 생긴다</td></tr>
+<figure class="alt">
+  <img src="fig5-4a-thread.svg" style="width:84%" alt="1번과 2번의 두 선택지를 그린 시퀀스 다이어그램">
+  <figcaption>그림 5-4. 1번과 2번의 선택지. 클릭이 잇따라 올 때 누가 계산하고 누가 기다리는가</figcaption>
+</figure>
+<p>1번과 2번은 고르지 않은 쪽의 문제가 구조에서 바로 보여 따로 돌려 보지는 않았다. 3번의 대가인 기다리는 시간은 실제 창에서 재지 않았다(7-4절).</p>
+<p><b>4번의 두 개의 번호.</b> 둘 다 <code>Universe</code>의 필드이고 0에서 시작해 1씩 오른다(세대 번호는 Clear와 Load 때 0으로 돌아간다). 예측을 요청할 때 그 순간의 두 값을 요청(<code>PredictionRequest</code>)에 적어 보내고, 결과가 돌아오면 지금 값과 견준다.</p>
+<table class="compact">
+  <tr><th style="width:26%">번호</th><th style="width:28%">언제 1 오르나</th><th>결과가 돌아왔을 때</th></tr>
+  <tr><td><b>변경 번호</b> (<code>changeNumber</code>)</td><td>클릭, Clear, Load, 규칙 변경</td><td>요청에 적힌 값과 다르면 그사이 판이나 규칙이 바뀐 것이다. 결과를 버린다</td></tr>
+  <tr><td><b>세대 번호</b> (<code>generationNumber</code>)</td><td>세대가 한 번 넘어갈 때</td><td>요청에 적힌 값과의 차이만큼 세대가 지난 것이다. 남은 세대에서 그만큼 뺀다</td></tr>
 </table>
-<p><b>선택: 가.</b> 처음에 댄 이유는 "작은 배치는 몇 ms 안에 끝난다"였는데, 같은 날 잰 Glider가 84~343ms라 틀린 이유였다. 이유를 "첫 구현에서는 작업 관리를 단순하게 하고 최신 예측이 실제로 얼마나 기다리는지는 써 보면서 확인한다"로 바꿨다. 나로 바꾼다면 취소는 게임의 결말이 아니라 계산 작업의 상태이므로 <code>Ending.Kind</code>에 넣지 않는다.</p>
+<p>예: 변경 번호 7, 세대 번호 10일 때 요청한 예측이 "5세대 뒤 소멸"로 돌아왔다. 그때 변경 번호가 8이면 버린다. 변경 번호가 7 그대로이고 세대 번호가 13이면 3세대가 지난 것이므로 "2세대 뒤 소멸"로 띄운다.</p>
 
 <figure>
   <img src="fig5-2-predict-seq.svg" alt="클릭부터 예측 표시까지의 시퀀스 다이어그램">
-  <figcaption>그림 5-2. 판을 클릭한 뒤 예측 결과가 창 아래에 표시되기까지 (결정 5-C 판을 읽는 잠금, 5-D 예측할 스레드)</figcaption>
+  <figcaption>그림 5-5. 판을 클릭한 뒤 예측 결과가 창 아래에 표시되기까지 (결정 5-C 판을 읽는 락(lock), 5-D 예측 계산을 맡기는 방식)</figcaption>
 </figure>
-<p>이 그림에서 볼 곳은 스레드가 바뀌는 두 지점이다. Swing 스레드는 판을 고치고 읽는 동안만 잠금을 잡고, 예측은 작업자에게 넘긴 뒤 바로 돌아온다. 그래서 수백 ms에서 수 초가 걸리는 계산 동안에도 클릭과 그리기가 멈추지 않는다. 계산이 끝나면 작업자 스레드는 화면을 직접 고치지 않고 <code>invokeLater</code>로 결과를 Swing 스레드에 돌려보낸다. 그사이 사용자가 다시 클릭했다면 변경 번호가 이미 올라가 있으므로 <code>accept</code>가 그 결과를 버린다. 결정 5-C(잠금), 5-D(작업자 하나), 5-E(옛 결과 버리기)가 이 한 흐름 안에 다 들어 있다.</p>
+<p>이 그림에서 볼 곳은 스레드가 바뀌는 두 지점이다. Swing 스레드는 판을 고치고 읽는 동안만 락(lock)을 걸고, 예측은 작업자에게 넘긴 뒤 바로 돌아온다. 그래서 길면 1초 가까이 걸리는 계산 동안에도 클릭과 그리기가 멈추지 않는다. 계산이 끝나면 작업자 스레드는 화면을 직접 고치지 않고 <code>invokeLater</code>로 결과를 Swing 스레드에 돌려보낸다. 그사이 사용자가 다시 클릭했다면 변경 번호가 이미 올라가 있으므로 <code>accept</code>가 그 결과를 버린다. 결정 5-C(lock)와 5-D(작업자 하나, 옛 결과 버리기)가 이 한 흐름 안에 다 들어 있다.</p>
 
-<h3>결정 5-F. 화면 갱신 버그: 원본 반환값을 고칠까, 언제나 다시 그릴까</h3>
-<p><b>문제.</b> 규칙 직접 입력(E2)으로 <code>B0/S</code>처럼 이웃이 0개여도 태어나는 규칙이 들어올 수 있다. 빈 판을 <code>B0/S</code>로 돌리면 실제 판은 0 → 4,096 → 0칸으로 되풀이되는데 화면은 다시 그려지지 않았다. <code>Universe.tick()</code>은 판의 <code>transition()</code>이 <code>true</code>일 때만 다시 그린다. <code>Cell.transition()</code>의 주석은 "상태가 바뀌었으면 true"인데, 원본 <code>Resident</code>는 반대로 "안 바뀌었으면 true"를 돌려주고 있었다. 모든 칸이 동시에 바뀌는 세대에서만 드러나는 원본의 어긋남이었다.</p>
-<table>
-  <tr><th style="width:18%">대안</th><th>방식</th><th style="width:26%">장점</th><th style="width:30%">단점</th></tr>
-  <tr><td class="chosen">가. 원본 반환값을 고친다</td><td class="chosen"><code>Resident.transition()</code>의 <code>isStable()</code>을 <code>!isStable()</code>로 (한 글자)</td><td class="chosen"><code>Cell</code> 인터페이스의 약속을 어긴 원인을 바로잡고 그 약속을 테스트로 검증할 수 있다</td><td class="chosen">반환값을 쓰는 다른 곳에 영향이 없는지 확인해야 한다</td></tr>
-  <tr><td>나. 언제나 다시 그린다</td><td><code>Universe.tick()</code>이 반환값과 상관없이 그린다</td><td>원본 <code>Resident</code>를 그대로 둔다</td><td>원인은 남는다. <code>Universe</code>라 화면 없는 단위 테스트로 확인하기 어렵다</td></tr>
-  <tr><td>다. 한계로 적는다</td><td>고치지 않는다</td><td>코드를 바꾸지 않는다</td><td>정식으로 입력받는 규칙에서 화면이 멈춘다</td></tr>
+<h3>결정 5-E. 자동 정지 방식</h3>
+<p><b>문제.</b> 예측한 결말이 소멸이나 정지이면 진행을 저절로 멈추게 했다. 원본에는 없는 동작이라 네 가지를 정해야 했다.</p>
+<table class="compact">
+  <tr><th style="width:4%"></th><th style="width:21%">정할 것</th><th style="width:27%">선택지</th><th>고른 것과 이유</th></tr>
+  <tr><td>1</td><td>어떤 결말에서 멈출까</td><td>① 소멸, 정지, 반복 모두<br>② 소멸과 정지에서만</td><td><b>② 소멸과 정지에서만.</b> 이 둘은 더는 아무 일도 일어나지 않으므로 멈춰도 못 보게 되는 것이 없다. 반복은 판이 계속 움직인다. 가로 3칸은 처음부터 주기 2의 반복이라 ①이면 Go를 눌러도 한 세대 만에 선다. 미확정과 계산 중에는 결말을 모르므로 멈추지 않는다</td></tr>
+  <tr><td>2</td><td>언제 확인할까</td><td>① 예측한 세대에 도달하는 순간에만<br>② 세대가 진행될 때마다</td><td><b>② 세대가 진행될 때마다</b> "지금 도달해 있는가"를 본다. 예측 결과가 늦게 도착해 그 세대를 이미 지나친 경우에도 다음 세대에서 멈춘다</td></tr>
+  <tr><td>3</td><td>도달했는지 누가 판단할까</td><td>① <code>Universe</code>가 판을 다시 읽어 판단한다<br>② <code>StatusLine.isFinished()</code>가 답한다</td><td><b>② <code>StatusLine.isFinished()</code>.</b> 남은 세대를 계산하는 코드가 이미 거기 있고 화면 없이 JUnit으로 확인할 수 있다</td></tr>
+  <tr><td>4</td><td>어느 스레드에서 멈출까</td><td>① 시계 스레드에서 바로 멈춘다<br>② Swing 스레드에서 <code>Clock.stop()</code>을 부른다</td><td><b>② Swing 스레드.</b> Go 메뉴도 Swing 스레드에서 시계를 켜고 끄므로 메뉴와 엇갈리지 않는다. 원본 <code>Clock</code>은 고치지 않았다</td></tr>
 </table>
-<p><b>선택: 가.</b> 반환값을 쓰는 곳은 <code>Neighborhood</code>와 <code>Universe</code> 두 곳이고 기존 테스트는 반환값을 보지 않아 이 수정을 검증하지 못한다. 그래서 반환값 테스트(<code>ResidentTransitionTest</code> 4개와 판 재현 테스트 1개)를 먼저 써서 실패를 보고 고쳤다. 고친 뒤 화면에서 <code>B0/S</code>로 판 전체가 깜빡이는 것을 확인했다.</p>
-
-<h3>결정 5-G. 자동 정지 방식: 무엇에서, 언제, 누가 멈추나</h3>
-<table>
-  <tr><th style="width:34%">정한 것</th><th>이유</th><th style="width:30%">고르지 않은 것</th></tr>
-  <tr><td>소멸과 정지에서만 멈춘다</td><td>더는 아무 일도 일어나지 않으므로 멈춰도 못 보게 되는 것이 없다. 반복은 판이 계속 움직인다. 가로 3칸은 처음부터 주기 2의 반복이라, 반복에서도 멈추면 Go를 눌러도 한 세대 만에 선다</td><td>반복에서도 멈추는 것</td></tr>
-  <tr><td>미확정과 계산 중에는 멈추지 않는다</td><td>결말을 모르는 상태라 멈출 기준이 없다</td><td></td></tr>
-  <tr><td>세대가 진행될 때마다 "지금 도달해 있는가"를 본다</td><td>예측 결과가 늦게 도착해 이미 지나친 경우에도 다음 세대에서 멈춘다</td><td>도달하는 순간에만 멈추는 것</td></tr>
-  <tr><td>도달 여부는 <code>StatusLine.isFinished()</code>가 답한다</td><td>남은 세대를 계산하는 코드가 이미 거기 있고 화면 없이 JUnit으로 확인한다</td><td><code>Universe</code>가 판을 다시 읽어 판단하는 것</td></tr>
-  <tr><td>멈추는 것은 Swing 스레드에서 원본 <code>Clock.stop()</code>을 부른다</td><td>Go 메뉴도 Swing 스레드에서 시계를 켜고 끄므로 메뉴와 엇갈리지 않는다. <code>Clock</code>은 고치지 않았다</td><td>시계 스레드에서 바로 멈추는 것</td></tr>
-</table>
-<p>이 표에서 "소멸과 정지에서만 멈춘다"는 처음에 정한 방향이고 나머지 넷은 구현하면서 정했다. 따로 실험해 비교하지는 않았다. 멈추는 기준이 예측 결과라는 점이 이 설계의 특징이다. 판을 따로 살펴 "더 변하지 않는다"를 알아내지 않는다. 그래서 대가가 둘 있다. 이미 정지한 판에서 Go를 누르면 한 세대 뒤에 다시 멈춘다. 그리고 500세대 안에서 미확정이었다가 그 뒤에 정지하는 판이 있다면 그 판은 저절로 멈추지 않는다. 그런 판을 찾아봤으나 찾지 못했다. Conway로 무작위 판 120개 중 500세대 안에 미확정인 40개는 5,000세대까지 돌리자 모두 반복이었다(<code>docs/experiments/LateEnding.java</code>). 없다는 뜻은 아니다.</p>
-
+<p>1번은 처음에 정한 방향이고 나머지 셋은 구현하면서 정했다. 따로 실험해 비교하지는 않았다.</p>
+<p><b>멈추는 기준은 예측 결과다.</b> 판을 따로 살펴 "더 변하지 않는다"를 알아내지 않는다. 그래서 대가가 둘 있다.</p>
+<ul>
+  <li>이미 정지한 판에서 Go를 누르면 한 세대 뒤에 다시 멈춘다.</li>
+  <li>500세대 안에서 미확정이었다가 그 뒤에 정지하는 판이 있다면 그 판은 저절로 멈추지 않는다. 그런 판을 찾아봤으나 찾지 못했다. Conway로 무작위 판 120개 중 500세대 안에 미확정인 40개는 5,000세대까지 돌리자 모두 반복이었다(<code>docs/experiments/LateEnding.java</code>). 없다는 뜻은 아니다.</li>
+</ul>
 <figure>
   <img src="fig5-3-autostop-seq.svg" alt="세대 진행과 자동 정지의 시퀀스 다이어그램">
-  <figcaption>그림 5-3. 세대 진행과 자동 정지 (결정 5-G, 자동 정지 방식)</figcaption>
+  <figcaption>그림 5-6. 세대 진행과 자동 정지 (결정 5-E, 자동 정지 방식)</figcaption>
 </figure>
 <p>세대를 넘기는 쪽과 멈추는 쪽이 다른 스레드다. 시계 스레드는 세대를 넘기고 판을 읽은 뒤 화면 갱신을 Swing 스레드에 맡기고 기다리지 않는다. 멈출지를 묻고 실제로 멈추는 것은 Swing 스레드다. 이때 판을 다시 읽지 않고 <code>StatusLine</code>이 이미 갖고 있는 예측 결과와 남은 세대로 판단한다. 시계 쪽에서 보면 원본과 달라진 것이 없다. <code>Clock</code>은 여전히 구독자에게 알리기만 하고, 자동 정지도 원래 있던 <code>stop()</code>을 부를 뿐이다.</p>
 <figure>
   <img src="fig5-4-status-state.svg" alt="창 아랫줄의 상태 다이어그램">
-  <figcaption>그림 5-4. 창 아랫줄(예측한 결말)의 상태</figcaption>
+  <figcaption>그림 5-7. 창 아랫줄(예측한 결말)의 상태</figcaption>
 </figure>
 <p>판이나 규칙이 바뀌면 어느 상태에 있든 계산 중으로 돌아간다는 것이 이 그림의 요점이다. 반대로 세대 진행은 예측을 다시 하지 않고 남은 세대 N만 줄인다. 같은 규칙으로 한 세대 나아간 것은 이미 예측한 길을 따라간 것이기 때문이다. 미확정 상태에서 나가는 전이는 판이나 규칙을 바꾸는 것뿐이다. 그래서 500세대가 지나도 다시 예측하지 않는다. 자동 정지는 결말에 도달한 상태 중에서도 소멸과 정지일 때만 일어난다.</p>
 
-<h2>5-5. 구현 결과와 확인</h2>
+<h2>5-5. <code>B0/S</code>에서 드러난 두 문제</h2>
+<p>규칙 직접 입력을 만든 뒤 이웃이 0개여도 태어나는 규칙인 <code>B0/S</code>를 넣고 빈 판에서 돌려 봤다. 이 규칙이면 모든 칸이 태어났다가 다음 세대에 모두 죽는다. 그래서 판 전체가 세대마다 깜빡여야 하고 결말은 주기 2의 반복이어야 한다. 그런데 둘 다 그렇게 되지 않았다. 예측기는 소멸이라고 답했고 화면은 바뀌지 않았다. 원인을 찾아보니 문제가 둘이었는데 하나는 새로 짠 코드에, 다른 하나는 원본 코드에 있었다.</p>
+<p>첫째는 새로 짠 예측기다. "판에 살아 있는 칸이 없으면 소멸"이라고 판정하게 짜 놓았는데 <code>B0/S</code>에서는 빈 판에서 모든 칸이 태어난다. 다음 세대도 비어 있을 때만 소멸로 보도록 고쳤다(<code>docs/experiments/B0.java</code>).</p>
+<p>둘째는 화면이고 이쪽이 원본의 버그였다. 판의 데이터는 0 → 4,096 → 0칸으로 맞게 바뀌는데 화면을 다시 그리는 호출이 한 번도 일어나지 않았다(<code>docs/experiments/screen-check/</code>). 계산은 맞는데 화면에 반영되지 않는 것이다. 세대가 넘어갈 때 화면을 다시 그리는 코드를 보니 <code>Universe.tick()</code>에 다음 두 줄이 있다.</p>
+<pre><code>if( outermostCell.transition() )   // 판이 "바뀌었다"고 답할 때만
+    refreshNow();                  // 화면을 다시 그린다</code></pre>
+<p>화면을 다시 그릴지가 <code>transition()</code>의 반환값에 달려 있다. 빈 판을 <code>B0/S</code>로 돌리면서 이 값을 출력해 보니 4,096칸이 바뀌는 세대에도 <code>false</code>였다(<code>docs/experiments/Refresh.java</code>). 이 값이 어디서 오는지 내려가 봤다. <code>Neighborhood.transition()</code>은 안에 든 칸 가운데 하나라도 <code>true</code>를 돌려주면 <code>true</code>를 돌려준다. <code>Resident.transition()</code>은 <code>isStable()</code>, 곧 "바뀌지 않았다"를 그대로 돌려준다. <code>Cell.transition()</code>의 주석에는 "상태가 바뀌었으면 <code>true</code>"라고 되어 있으므로 <code>Resident</code>가 반대로 답하고 있었다.</p>
+<pre><code>boolean changed = isStable();    // 원본. 바뀌지 않은 칸이 true를 돌려준다
+boolean changed = !isStable();   // 고친 뒤</code></pre>
+<p>Conway에서는 바뀌지 않는 칸이 섞여 있고 그 칸들이 <code>true</code>를 돌려주기 때문에 판 전체의 반환값은 <code>true</code>가 된다. 그래서 원본에서는 문제가 드러나지 않았고, 모든 칸이 한꺼번에 바뀌는 <code>B0/S</code>에서 처음 <code>false</code>가 나왔다.</p>
+<p>수정은 <code>isStable()</code>을 <code>!isStable()</code>로 바꾸는 한 글자다. 다만 기존 테스트는 <code>transition()</code>을 부른 뒤의 상태만 확인하고 반환값은 확인하지 않아서, 고치기 전에 반환값을 확인하는 테스트 5개(<code>ResidentTransitionTest</code> 4개, 판 재현 테스트 1개)를 먼저 추가했다. 이 테스트들은 수정 전 코드에서 실패하고 수정 후 통과한다. 수정한 뒤에는 화면을 다시 그리는 호출이 세대마다 1번 일어났고, 실제 창에서도 <code>B0/S</code>로 판 전체가 깜빡였다.</p>
+<p><code>transition()</code>의 반환값은 <code>Universe</code> 말고 <code>Neighborhood</code>에서도 쓴다. <code>Neighborhood</code> 쪽에서는 이 버그 때문에 결정 4-C의 측정값이 실제와 다르게 나왔다(결정 4-C의 "나중에 알게 된 것").</p>
+
+<h2>5-6. 구현 결과와 확인</h2>
 <ul>
   <li>JUnit: <code>GenerationTest</code> 10, <code>GenerationMatchesBoardTest</code> 5, <code>EndingPredictorTest</code> 12, <code>EndingMatchesBoardTest</code> 3, <code>LiveCellCollectorTest</code> 2, <code>PredictionWorkerTest</code> 4, <code>StatusLineTest</code> 18, <code>RuleToStringTest</code> 3 (6장).</li>
   <li>예측기 테스트의 기대값 중 손으로 따지기 어려운 것(가로 5칸, HighLife, Glider)은 같은 배치를 실제 판에서 돌려 얻었다. 예측기가 낸 답을 그대로 기대값으로 적으면 틀린 답도 통과하기 때문이다.</li>
-  <li><code>EndingMatchesBoardTest</code>는 직접 입력할 수 있는 특이한 규칙 10개(<code>B0/S</code>, <code>B/S</code>, <code>B012345678/S012345678</code> 등)와 Conway, HighLife로 예측한 뒤, 같은 배치를 실제 판에서 돌려 예측한 세대에 판이 정말 그 결말 상태인지 본다. 예측기가 처음에 "빈 판이면 바로 소멸"이라고 답해 <code>B0</code>에서 틀렸던 일이 있어서 넣었다.</li>
+  <li><code>EndingMatchesBoardTest</code>는 직접 입력할 수 있는 특이한 규칙 10개(<code>B0/S</code>, <code>B/S</code>, <code>B012345678/S012345678</code> 등)와 Conway, HighLife로 예측한 뒤, 같은 배치를 실제 판에서 돌려 예측한 세대에 판이 정말 그 결말 상태인지 본다. 예측기가 처음에 "빈 판이면 바로 소멸"이라고 답해 <code>B0</code>에서 틀렸던 일이 있어서 넣었다(5-5절).</li>
   <li>창을 띄우지 않고 클릭·세대 진행·메뉴를 흉내 내 돌린 결과: Glider 5칸을 놓으면 <code>still in 247 generations</code>, 3세대 뒤 <code>244</code>, 규칙을 바꾸면 <code>calculating...</code>을 거쳐 새 결과, Clear 뒤 <code>extinct</code>. 실제 시계(30ms)를 돌리자 한 칸, Block, ㄱ자 3칸은 멈췄고 가로 3칸은 계속 돌았다.</li>
-  <li>실제 창에서: 남은 세대 수가 줄어드는 것, 자동 정지, <code>B0/S</code> 화면 갱신을 확인했다. 마지막으로 11/23에는 같은 클릭·메뉴 이벤트를 코드로 보내 자동 정지 뒤 재시작, 도는 중 규칙 변경과 Clear를 창 그림으로 확인했다(그림 5-5~5-10).</li>
+  <li>실제 창에서: 남은 세대 수가 줄어드는 것, 자동 정지, <code>B0/S</code> 화면 갱신을 확인했다. 마지막으로 11/23에는 같은 클릭·메뉴 이벤트를 코드로 보내 자동 정지 뒤 재시작, 도는 중 규칙 변경과 Clear를 창 그림으로 확인했다(그림 5-8~5-13).</li>
 </ul>
 <div class="row three">
-  <figure><img class="shot" src="img/run-l-shape.png" alt="ㄱ자를 놓은 직후"><figcaption>그림 5-5. ㄱ자 3칸을 놓은 직후: <code>still in 1 generation</code></figcaption></figure>
-  <figure><img class="shot" src="img/run-l-stopped.png" alt="자동 정지"><figcaption>그림 5-6. 1세대 뒤 Block이 되고 시계가 멈췄다</figcaption></figure>
-  <figure><img class="shot" src="img/run-restart-click.png" alt="멈춘 판에 칸을 더 놓음"><figcaption>그림 5-7. 멈춘 판의 먼 곳에 칸 하나를 더 놓았다: <code>still in 1 generation</code></figcaption></figure>
+  <figure><img class="shot" src="img/run-l-shape.png" alt="ㄱ자를 놓은 직후"><figcaption>그림 5-8. ㄱ자 3칸을 놓은 직후: <code>still in 1 generation</code></figcaption></figure>
+  <figure><img class="shot" src="img/run-l-stopped.png" alt="자동 정지"><figcaption>그림 5-9. 1세대 뒤 Block이 되고 시계가 멈췄다</figcaption></figure>
+  <figure><img class="shot" src="img/run-restart-click.png" alt="멈춘 판에 칸을 더 놓음"><figcaption>그림 5-10. 멈춘 판의 먼 곳에 칸 하나를 더 놓았다: <code>still in 1 generation</code></figcaption></figure>
 </div>
 <div class="row three">
-  <figure><img class="shot" src="img/run-restart-stopped.png" alt="다시 Go"><figcaption>그림 5-8. 다시 Go를 누르자 한 세대 돌고 외딴 칸이 사라진 뒤 다시 멈췄다</figcaption></figure>
-  <figure><img class="shot" src="img/run-rule-calculating.png" alt="규칙을 바꾼 직후"><figcaption>그림 5-9. 도는 중에 규칙을 바꾼 직후: <code>calculating...</code></figcaption></figure>
-  <figure><img class="shot" src="img/run-clear-extinct.png" alt="Clear 뒤"><figcaption>그림 5-10. 도는 중에 Clear: <code>extinct</code>, 시계가 멈췄다</figcaption></figure>
+  <figure><img class="shot" src="img/run-restart-stopped.png" alt="다시 Go"><figcaption>그림 5-11. 다시 Go를 누르자 한 세대 돌고 외딴 칸이 사라진 뒤 다시 멈췄다</figcaption></figure>
+  <figure><img class="shot" src="img/run-rule-calculating.png" alt="규칙을 바꾼 직후"><figcaption>그림 5-12. 도는 중에 규칙을 바꾼 직후: <code>calculating...</code></figcaption></figure>
+  <figure><img class="shot" src="img/run-clear-extinct.png" alt="Clear 뒤"><figcaption>그림 5-13. 도는 중에 Clear: <code>extinct</code>, 시계가 멈췄다</figcaption></figure>
 </div>
 </section>

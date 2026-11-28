@@ -85,3 +85,20 @@ table.compact th, table.compact td { padding: 1.2mm 2.2mm; }
 .toc a { display: flex; justify-content: space-between; gap: 4mm; }
 .toc .pg { font-variant-numeric: tabular-nums; }
 .figblock figure img { width: 90%; margin: 0 auto; }   /* UML 그림은 조금 줄여 설명 문단과 한 쪽에 들어가게 */
+
+/* 1장은 한 쪽에 들어가게 표 여백을 조금 줄인다 */
+.summary h2 { margin: 5mm 0 2mm; }
+.summary table.compact { margin: 2mm 0 3mm; }
+.summary table.compact th, .summary table.compact td { padding: .9mm 2.2mm; }
+
+/* 대안 비교 그림 */
+figure.alt { margin: 3mm 0; }
+figure.alt img { width: 80%; margin: 0 auto; }
+
+/* 6장의 테스트 표는 줄이 많아 여백을 조금 줄인다 */
+.tests table { font-size: 9pt; margin: 2mm 0 3mm; }
+.tests th, .tests td { padding: 1.1mm 2.2mm; }
+
+/* 인용문이나 목록을 이끄는 짧은 문단이 쪽 끝에 혼자 남지 않게 */
+p:has(+ .quote), p:has(+ ul), .quote { break-after: avoid; }
+.tests pre { break-inside: auto; }   /* 6장의 긴 테스트 코드는 쪽 사이에서 나뉘어도 된다 */
