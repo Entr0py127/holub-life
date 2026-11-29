@@ -14,6 +14,8 @@ PDF를 한 번 찍은 뒤 장·절 제목이 몇 쪽에 있는지 읽어 목차�
 
 만든 PDF와 중간 파일(`report.html`, `usecase.html`)은 저장소에 넣지 않는다.
 
+Windows에서도 `node docs/report/build.mjs --html-only`를 실행하면 유스케이스와 UML을 다시 그리고 전체 본문을 `docs/report/report.html`로 모은다. 이 파일을 브라우저로 열어 표·그림과 목차 링크를 확인할 수 있다. 인쇄용 목차의 쪽 번호는 PDF 생성 단계에서 채운다.
+
 ## 파일
 
 | 파일 | 내용 |

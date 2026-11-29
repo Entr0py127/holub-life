@@ -7,7 +7,9 @@ import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-execFileSync("node", [path.join(DIR, "diagrams.mjs"), DIR], { stdio: "inherit" });
+for (const generator of ["diagrams.mjs", "usecase.mjs"]) {
+  execFileSync(process.execPath, [path.join(DIR, generator), DIR], { stdio: "inherit" });
+}
 
 const parts = fs.readdirSync(path.join(DIR, "chapters")).filter(f => f.endsWith(".html")).sort()
   .map(f => fs.readFileSync(path.join(DIR, "chapters", f), "utf8"))
@@ -41,6 +43,11 @@ const print = text => {
 };
 
 let body = parts.join("\n");
+if (process.argv.includes("--html-only")) {
+  fs.writeFileSync(html, page(body));
+  console.log("report.html을 만들었다:", html);
+  process.exit(0);
+}
 print(body);
 
 // 목차 쪽 번호. 목차는 한 쪽이라 번호를 넣어도 뒤쪽의 쪽 나눔은 바뀌지 않는다

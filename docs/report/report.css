@@ -102,3 +102,17 @@ figure.alt img { width: 80%; margin: 0 auto; }
 /* 인용문이나 목록을 이끄는 짧은 문단이 쪽 끝에 혼자 남지 않게 */
 p:has(+ .quote), p:has(+ ul), .quote { break-after: avoid; }
 .tests pre { break-inside: auto; }   /* 6장의 긴 테스트 코드는 쪽 사이에서 나뉘어도 된다 */
+
+@media print {
+  @page { margin: 17mm 17mm 18mm; }
+  @page :first { margin: 0; }
+  body { line-height: 1.55; }
+  h2 { margin-top: 6mm; }
+  h3 { margin-top: 4mm; }
+  figure { margin-block: 3.5mm; }
+  .figblock { break-inside: auto; }
+  p:has(+ figure), p:has(+ .figblock) { break-after: auto; }
+  .tests th, .tests td { padding-block: 1mm; }
+  .tests p { margin-bottom: 2.3mm; }
+  .tests h3 { margin-top: 3.5mm; }
+}

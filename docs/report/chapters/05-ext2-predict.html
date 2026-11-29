@@ -1,8 +1,8 @@
 <section class="chapter">
-<h1>5. 확장 2. 결말 예측과 자동 정지</h1>
+<h1>5. 결말 예측과 자동 정지, 판 편집과 비교</h1>
 
 <h2>5-1. 요약</h2>
-<p class="lead">지금 판의 배치와 규칙으로 앞 세대를 미리 돌려 보고 화면이 거기에 이르기 전에 결말을 알려 준다. 예측한 결말이 소멸이나 정지이면 판이 그 세대에 이른 뒤 시계를 저절로 멈춘다.</p>
+<p class="lead">메인 판의 배치와 규칙으로 앞 세대를 미리 계산해 결말을 알려 준다. 단일 판은 예측한 소멸이나 정지에 도달하면 자동 진행을 멈춘다. 비교 모드에서 두 판이 시계를 공유하는 방식은 5-7절에서 설명한다.</p>
 <p>Life Game은 같은 배치와 같은 규칙이면 언제나 같게 진행한다. 그래서 화면보다 앞서 세대를 돌리다가 전에 본 모양이 다시 나오면 그 뒤의 진행이 정해진다. 판은 64×64칸으로 막혀 있어 가능한 배치의 수가 유한하므로, 충분히 오래 돌리면 전에 본 모양이 반드시 다시 나온다. 다만 그때까지 얼마나 걸릴지는 모르므로 한도(500세대)를 두었다.</p>
 <table>
   <tr><th style="width:16%">결말</th><th>판정</th><th style="width:30%">창 아랫줄 (글자색)</th></tr>
@@ -11,7 +11,7 @@
   <tr><td>반복</td><td>몇 세대 전과 같은 배치가 다시 나온다 (주기 2 이상)</td><td><code>repeating (period 2)</code> (초록)</td></tr>
   <tr><td>미확정</td><td>500세대까지 돌렸지만 위 셋을 확인하지 못했다</td><td><code>undecided within 500 generations</code> (회색)</td></tr>
 </table>
-<p>창 아래 윗줄에는 <code>Generation 12 | Cells 34 | Rule B3/S23</code>처럼 세대 수, 살아 있는 세포 수, 현재 규칙을 보여 준다. 예측은 판이나 규칙이 바뀔 때(클릭, Clear, Load, 규칙 변경)만 다시 하고 세대가 진행될 때는 남은 세대 수만 줄인다. 글자색은 결말의 종류가 바뀐 것을 글자를 읽기 전에 알아볼 수 있게 하자는 생각에서 넣었다.</p>
+<p>창 아래 윗줄에는 <code>Generation 12 | Cells 34 | Rule B3/S23</code>처럼 세대 수, 살아 있는 세포 수, 현재 규칙을 보여 준다. 메인 판을 편집하거나 되돌릴 때, Clear·Load를 실행하거나 메인 규칙을 바꿀 때 예측을 다시 한다. 세대가 진행될 때는 남은 세대 수만 줄인다. 글자색은 결말의 종류가 바뀐 것을 글자를 읽기 전에 알아볼 수 있게 하자는 생각에서 넣었다.</p>
 
 <p>이 확장에서 내린 설계 결정은 다섯 가지다. 미리 돌려 볼 계산(결정 5-A), 규칙 변경 뒤 다시 예측(결정 5-B), 판을 읽는 락(lock)(결정 5-C), 예측 계산을 맡기는 방식(결정 5-D), 자동 정지 방식(결정 5-E)이다. 이 밖에 <code>B0/S</code> 규칙을 넣었을 때 드러난 문제 둘을 고쳤다(5-5절).</p>
 
@@ -33,7 +33,7 @@
   <tr><td><code>StatusLine</code></td><td>새로 만듦</td><td>창 아래 두 줄의 글자와 색을 만든다. 옛 결과를 버리고 남은 세대를 줄이며 결말에 도달했는지(<code>isFinished()</code>) 답한다. Swing을 쓰지 않는다</td></tr>
   <tr><td><code>Universe</code></td><td>고침</td><td>락(lock)(<code>boardLock</code>)과 두 번호, 규칙 변경 메서드 <code>changeRule()</code>, 판 읽기 <code>readBoard()</code>, 예측 요청, 상태 표시 칸, 자동 정지</td></tr>
   <tr><td><code>Resident</code></td><td>고침</td><td><code>transition()</code>이 "바뀌었으면 true"를 돌려주게 고쳤다 (5-5절)</td></tr>
-  <tr><td><code>Life</code></td><td>고침</td><td>창 아래(<code>BorderLayout.SOUTH</code>)에 상태 표시를 붙이는 한 줄</td></tr>
+  <tr><td><code>Life</code></td><td>고침</td><td>메인 판 아래에 상태 표시와 그래프를 붙인다. 비교 모드에서는 같은 창 오른쪽에 두 번째 판과 그래프를 배치한다</td></tr>
   <tr><td><code>Clock</code>, <code>Cell</code></td><td>그대로</td><td>자동 정지도 원본 <code>Clock.stop()</code>을 부를 뿐 <code>Clock</code>은 고치지 않았다</td></tr>
 </table>
 
@@ -125,15 +125,15 @@
 <p><b>락(lock)을 건 구간.</b> 락(lock)은 <code>Universe</code>의 필드 <code>boardLock</code> 하나이고, 락(lock)을 건 구간(<code>synchronized(boardLock)</code> 블록)은 모두 <code>Universe</code> 안에 있다. <code>Neighborhood</code>, <code>Resident</code>, <code>RuleHolder</code>는 락(lock)을 모른다. 이들을 만지는 길이 모두 <code>Universe</code>를 거치고 <code>Universe</code>가 그때마다 락(lock)을 건다.</p>
 <table class="compact">
   <tr><th style="width:26%">락(lock)을 건 구간</th><th>그 안에서 하는 일</th></tr>
-  <tr><td>세대 진행</td><td>계산(<code>figureNextState</code>)과 반영(<code>transition</code>)을 묶어서 하고 판을 읽는다</td></tr>
-  <tr><td>칸 클릭</td><td>칸을 뒤집고 판을 읽는다</td></tr>
+  <tr><td>세대 진행</td><td>계산(<code>figureNextState</code>)과 반영(<code>transition</code>)을 묶어 판을 읽고 이력을 기록한다. 비교 중에는 오른쪽도 이 세대로 진행한다</td></tr>
+  <tr><td>클릭·드래그·되돌리기</td><td>편집 또는 복원을 한 번 적용하고 그 결과를 읽는다</td></tr>
   <tr><td>Clear</td><td>판을 비우고 세대 번호를 0으로 하고 판을 읽는다</td></tr>
   <tr><td>Load</td><td>판을 비우고 세대 번호를 0으로 한다. 파일을 읽은 뒤 다시 락(lock)을 걸고 그 내용을 판에 넣고 판을 읽는다 (두 번 건다)</td></tr>
   <tr><td>Store</td><td>저장하려고 판을 읽는다</td></tr>
   <tr><td>규칙 변경 (<code>changeRule</code>)</td><td>규칙을 바꾸고 판을 읽는다</td></tr>
-  <tr><td>프로그램 시작</td><td>첫 예측을 위해 판을 읽는다</td></tr>
+  <tr><td>비교 시작·규칙 교체</td><td>현재 메인 배치와 세대 번호로 오른쪽 판과 이력을 함께 초기화한다</td></tr>
 </table>
-<p><b><code>synchronized</code> 블록 밖에서 하는 일.</b> 예측 계산은 복사본으로 하고 오래 걸리므로 <code>synchronized</code> 블록 밖에서 한다. 파일 선택 창과 파일 읽기·쓰기도 <code>synchronized</code> 블록 밖이다. 화면을 그리는 쪽(<code>paint</code>, <code>refreshNow</code>)은 이 락(lock)을 걸지 않고 원본의 <code>readingPermitted</code> 장치를 그대로 쓴다.</p>
+<p><b><code>synchronized</code> 블록 밖에서 하는 일.</b> 예측 작업자는 복사한 판으로 계산하므로 잠금을 오래 점유하지 않는다. 파일 선택 창과 파일 읽기·쓰기도 잠금 밖에서 처리한다. 현재 <code>Universe.paint()</code>는 메인 판의 <code>redraw()</code>를 부르는 동안 <code>boardLock</code>을 잡는다. 드래그 미리보기와 비교용 테두리는 그 잠금을 푼 뒤 그린다.</p>
 <p><b>락(lock)이 보장하는 것.</b> 판을 읽는 쪽은 세대가 진행되기 전이나 뒤의 일관된 판을 읽는다.</p>
 
 <h3>결정 5-D. 예측 계산을 맡기는 방식</h3>
@@ -174,16 +174,16 @@
   <tr><td>4</td><td>어느 스레드에서 멈출까</td><td>① 시계 스레드에서 바로 멈춘다<br>② Swing 스레드에서 <code>Clock.stop()</code>을 부른다</td><td><b>② Swing 스레드.</b> Go 메뉴도 Swing 스레드에서 시계를 켜고 끄므로 메뉴와 엇갈리지 않는다. 원본 <code>Clock</code>은 고치지 않았다</td></tr>
 </table>
 <p>1번은 처음에 정한 방향이고 나머지 셋은 구현하면서 정했다. 따로 실험해 비교하지는 않았다.</p>
-<p><b>멈추는 기준은 예측 결과다.</b> 판을 따로 살펴 "더 변하지 않는다"를 알아내지 않는다. 그래서 대가가 둘 있다.</p>
+<p><b>단일 판에서 멈추는 기준은 메인 판의 예측 결과다.</b> 이 기준에는 두 가지 한계가 있다.</p>
 <ul>
   <li>이미 정지한 판에서 Go를 누르면 한 세대 뒤에 다시 멈춘다.</li>
   <li>500세대 안에서 미확정이었다가 그 뒤에 정지하는 판이 있다면 그 판은 저절로 멈추지 않는다. 그런 판을 찾아봤으나 찾지 못했다. Conway로 무작위 판 120개 중 500세대 안에 미확정인 40개는 5,000세대까지 돌리자 모두 반복이었다(<code>docs/experiments/LateEnding.java</code>). 없다는 뜻은 아니다.</li>
 </ul>
 <figure>
   <img src="fig5-3-autostop-seq.svg" alt="세대 진행과 자동 정지의 시퀀스 다이어그램">
-  <figcaption>그림 5-6. 세대 진행과 자동 정지 (결정 5-E, 자동 정지 방식)</figcaption>
+  <figcaption>그림 5-6. 단일 판의 세대 진행과 자동 정지 (결정 5-E)</figcaption>
 </figure>
-<p>세대를 넘기는 쪽과 멈추는 쪽이 다른 스레드다. 시계 스레드는 세대를 넘기고 판을 읽은 뒤 화면 갱신을 Swing 스레드에 맡기고 기다리지 않는다. 멈출지를 묻고 실제로 멈추는 것은 Swing 스레드다. 이때 판을 다시 읽지 않고 <code>StatusLine</code>이 이미 갖고 있는 예측 결과와 남은 세대로 판단한다. 시계 쪽에서 보면 원본과 달라진 것이 없다. <code>Clock</code>은 여전히 구독자에게 알리기만 하고, 자동 정지도 원래 있던 <code>stop()</code>을 부를 뿐이다.</p>
+<p>시계 스레드는 세대를 넘기고 판을 읽은 뒤 화면 갱신을 Swing 스레드에 맡긴다. Swing 스레드는 단일 판이면 <code>StatusLine.isFinished()</code>로 메인 판의 예측 결과와 남은 세대를 확인한다. 비교 중에는 오른쪽 판도 직전 세대와 같은 배치인지 확인한 뒤 <code>Clock.stop()</code>을 부른다. 오른쪽 판이 계속 움직이면 같은 시계로 양쪽을 더 진행한다.</p>
 <figure>
   <img src="fig5-4-status-state.svg" alt="창 아랫줄의 상태 다이어그램">
   <figcaption>그림 5-7. 창 아랫줄(예측한 결말)의 상태</figcaption>
@@ -193,7 +193,7 @@
 <h2>5-5. <code>B0/S</code>에서 드러난 두 문제</h2>
 <p>규칙 직접 입력을 만든 뒤 이웃이 0개여도 태어나는 규칙인 <code>B0/S</code>를 넣고 빈 판에서 돌려 봤다. 이 규칙이면 모든 칸이 태어났다가 다음 세대에 모두 죽는다. 그래서 판 전체가 세대마다 깜빡여야 하고 결말은 주기 2의 반복이어야 한다. 그런데 둘 다 그렇게 되지 않았다. 예측기는 소멸이라고 답했고 화면은 바뀌지 않았다. 원인을 찾아보니 문제가 둘이었는데 하나는 새로 짠 코드에, 다른 하나는 원본 코드에 있었다.</p>
 <p>첫째는 새로 짠 예측기다. "판에 살아 있는 칸이 없으면 소멸"이라고 판정하게 짜 놓았는데 <code>B0/S</code>에서는 빈 판에서 모든 칸이 태어난다. 다음 세대도 비어 있을 때만 소멸로 보도록 고쳤다(<code>docs/experiments/B0.java</code>).</p>
-<p>둘째는 화면이고 이쪽이 원본의 버그였다. 판의 데이터는 0 → 4,096 → 0칸으로 맞게 바뀌는데 화면을 다시 그리는 호출이 한 번도 일어나지 않았다(<code>docs/experiments/screen-check/</code>). 계산은 맞는데 화면에 반영되지 않는 것이다. 세대가 넘어갈 때 화면을 다시 그리는 코드를 보니 <code>Universe.tick()</code>에 다음 두 줄이 있다.</p>
+<p>둘째는 원본의 화면 갱신 문제였다. 판의 데이터는 0 → 4,096 → 0칸으로 바뀌었지만 화면을 다시 그리는 호출은 한 번도 일어나지 않았다(<code>docs/experiments/screen-check/</code>). 문제를 재현한 당시 <code>Universe</code>의 세대 진행 코드에는 다음 두 줄이 있었다.</p>
 <pre><code>if( outermostCell.transition() )   // 판이 "바뀌었다"고 답할 때만
     refreshNow();                  // 화면을 다시 그린다</code></pre>
 <p>화면을 다시 그릴지가 <code>transition()</code>의 반환값에 달려 있다. 빈 판을 <code>B0/S</code>로 돌리면서 이 값을 출력해 보니 4,096칸이 바뀌는 세대에도 <code>false</code>였다(<code>docs/experiments/Refresh.java</code>). 이 값이 어디서 오는지 내려가 봤다. <code>Neighborhood.transition()</code>은 안에 든 칸 가운데 하나라도 <code>true</code>를 돌려주면 <code>true</code>를 돌려준다. <code>Resident.transition()</code>은 <code>isStable()</code>, 곧 "바뀌지 않았다"를 그대로 돌려준다. <code>Cell.transition()</code>의 주석에는 "상태가 바뀌었으면 <code>true</code>"라고 되어 있으므로 <code>Resident</code>가 반대로 답하고 있었다.</p>
@@ -201,7 +201,7 @@
 boolean changed = !isStable();   // 고친 뒤</code></pre>
 <p>Conway에서는 바뀌지 않는 칸이 섞여 있고 그 칸들이 <code>true</code>를 돌려주기 때문에 판 전체의 반환값은 <code>true</code>가 된다. 그래서 원본에서는 문제가 드러나지 않았고, 모든 칸이 한꺼번에 바뀌는 <code>B0/S</code>에서 처음 <code>false</code>가 나왔다.</p>
 <p>수정은 <code>isStable()</code>을 <code>!isStable()</code>로 바꾸는 한 글자다. 다만 기존 테스트는 <code>transition()</code>을 부른 뒤의 상태만 확인하고 반환값은 확인하지 않아서, 고치기 전에 반환값을 확인하는 테스트 5개(<code>ResidentTransitionTest</code> 4개, 판 재현 테스트 1개)를 먼저 추가했다. 이 테스트들은 수정 전 코드에서 실패하고 수정 후 통과한다. 수정한 뒤에는 화면을 다시 그리는 호출이 세대마다 1번 일어났고, 실제 창에서도 <code>B0/S</code>로 판 전체가 깜빡였다.</p>
-<p><code>transition()</code>의 반환값은 <code>Universe</code> 말고 <code>Neighborhood</code>에서도 쓴다. <code>Neighborhood</code> 쪽에서는 이 버그 때문에 결정 4-C의 측정값이 실제와 다르게 나왔다(결정 4-C의 "나중에 알게 된 것").</p>
+<p><code>Neighborhood</code>도 반환값을 집계하므로 이 버그는 결정 4-C의 측정값에도 영향을 줬다. 최종 버전은 세대 진행 후 <code>showStatus()</code>에서 그 세대의 상태와 그래프를 갱신하고 <code>repaint()</code>를 요청한다.</p>
 
 <h2>5-6. 구현 결과와 확인</h2>
 <ul>
@@ -221,4 +221,17 @@ boolean changed = !isStable();   // 고친 뒤</code></pre>
   <figure><img class="shot" src="img/run-rule-calculating.png" alt="규칙을 바꾼 직후"><figcaption>그림 5-12. 도는 중에 규칙을 바꾼 직후: <code>calculating...</code></figcaption></figure>
   <figure><img class="shot" src="img/run-clear-extinct.png" alt="Clear 뒤"><figcaption>그림 5-13. 도는 중에 Clear: <code>extinct</code>, 시계가 멈췄다</figcaption></figure>
 </div>
+
+<h2>5-7. 편집·이력·규칙 비교 (E5~E8)</h2>
+<h3>E5·E6. 한 번 그린 선을 한 번에 되돌리기</h3>
+<p>원본에서는 한 칸을 클릭할 때마다 그 칸의 생사가 뒤집혔다. E5는 클릭의 의미를 유지하면서 마우스를 누른 채 여러 칸에 세포를 놓는다. <code>CellStroke</code>는 이벤트 사이에 마우스가 건너뛴 칸을 채우고, 같은 칸을 다시 지나가도 좌표를 한 번만 담는다. 누르는 동안에는 경로를 미리 보여 준다. 버튼을 놓으면 <code>BoardEditor</code>가 경로에서 죽어 있던 칸만 살린다. 기존 세포 위로 지나가도 그 세포가 지워지지 않는다.</p>
+<p>원본의 저장·불러오기는 <code>Cell.Memento</code>에 판 전체의 상태를 옮긴다. E6는 이 인터페이스를 메모리에서도 쓴다. <code>BoardEditor</code>가 편집 직전의 생존 좌표를 <code>LiveCellCollector</code>에 읽고, 실제로 판이 바뀌면 <code>LastEdit</code>에 한 번 보관한다. <code>Undo edit</code>을 누르면 <code>Cell.LOAD</code>로 그 배치를 복원한다. 긴 드래그도 한 번에 취소되고, 편집 뒤에도 이미 살았던 칸은 남는다. 다음 세대로 진행하거나 판을 비우거나 불러오면 복원 기록을 비운다.</p>
+<h3>E7. 개체 수를 세대에 맞춰 기록하기</h3>
+<p>기존 상태 줄은 현재 생존 세포 수 하나만 보여 줬다. <code>PopulationHistory</code>는 세대 번호와 실제 생존 수를 짝지어 기록하고 <code>PopulationChart</code>가 그 이력을 그린다. <code>Tick</code>은 새 점을 추가하고, 같은 세대의 편집·되돌리기는 마지막 점의 값만 고친다. Clear·Load 후에는 새 판의 0세대부터 기록한다.</p>
+<p>기본 범위는 전체 이력이다. 기록이 120개를 넘으면 <code>All</code>과 <code>Last 120</code>으로 범위를 바꿀 수 있다. 전체 이력이 화면의 가로 픽셀보다 길면 구간별 최솟값과 최댓값을 세대 순서대로 그린다. 평균만 표시할 때 감춰질 수 있는 급증과 급감도 보인다.</p>
+<h3>E8. 한 시계로 두 규칙의 차이 관찰하기</h3>
+<p>기존에는 Rule 메뉴로 메인 판의 규칙을 한 번에 하나만 적용했다. <code>COMPARE</code>를 누르면 그 세대의 배치로 오른쪽 판이 열린다. 왼쪽 <code>Main rule</code>과 오른쪽 <code>Comparison rule</code>에서 각각 Conway·HighLife를 고르거나 B/S 표기로 규칙을 입력한다. 양쪽의 <code>RuleSelector</code>는 같은 선택 코드를 쓰되 선택값은 따로 갖는다. 메인 판은 기존 <code>RuleHolder</code>를 통해, 오른쪽 판은 <code>RuleComparison</code>이 보관한 <code>Rule</code>을 통해 같은 Strategy 인터페이스를 사용한다.</p>
+<p>예를 들어 가로 세 칸씩 두 줄을 한 줄 띄워 그린 뒤 왼쪽을 HighLife, 오른쪽을 Conway로 정한다. <code>Go → Tick</code>을 한 번 누르면 가운데 빈 칸의 결과가 갈린다. 이웃이 여섯인 이 칸은 HighLife의 탄생 조건에 들어가 왼쪽에서만 살아난다(그림 5-14).</p>
+<figure><img class="shot" src="img/run-rule-comparison.png" alt="1세대 비교 화면. 왼쪽 HighLife 5개, 오른쪽 Conway 4개. 32열 32행의 한 칸이 다르고 두 그래프는 같은 눈금이다."><figcaption>그림 5-14. 6개로 시작한 두 판의 1세대 결과. 테두리는 생사가 갈린 한 칸을, 아래 그래프는 각 판에서 관측한 세포 수를 보여 준다.</figcaption></figure>
+<p>세대를 넘길 때마다 오른쪽은 <code>Generation.next(rule)</code>로 자기 직전 배치를 진행한다. 메인 판을 편집하거나 어느 쪽 규칙이 바뀌면 현재 메인 배치에서 다시 비교하고, 오른쪽 그래프도 그 세대부터 새로 기록한다. 두 그래프는 세대 범위와 세포 수 눈금을 공유한다. 메인 판이 소멸해도 오른쪽이 움직이면 자동 진행이 이어진다. <code>CLOSE</code>를 누르면 메인 판의 세대·이력은 이어지고 오른쪽 계산은 멈춘다.</p>
 </section>
