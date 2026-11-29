@@ -1,34 +1,49 @@
 <section class="chapter">
 <h1>8. GitHub 프로젝트 활용 요약</h1>
 
-<p class="lead">저장소: <b>github.com/you661012/holub-life</b> (공개). 시작한 날(11/02)을 빼면 모든 변경은 브랜치에서 작업하고 PR로 <code>main</code>에 합쳤다.</p>
+<p class="lead">팀 저장소의 PR #19(<code>75eadff</code>)까지 규칙 선택과 결말 예측을 구현했다. 김정우는 이 버전에서 판 편집, 세포 수 이력, 규칙 비교를 차례로 추가했다. 아래 표의 마지막 기준점은 테스트 결과를 보고서에 반영한 <code>3418f14</code>다.</p>
 
-<p>공식적으로는 6인 팀이지만 팀원과 연락이 닿지 않아 설계, 구현, 테스트, 문서를 모두 혼자 진행했다. 저장소의 커밋 작성자도 모두 한 명이다.</p>
-
-<h2>8-1. 운영 방식</h2>
-<ul>
-  <li><b>GitHub Flow.</b> 기능 하나마다 브랜치를 만들고(<code>feature/…</code>, <code>fix/…</code>, <code>test/…</code>, <code>docs/…</code>), PR을 올려 <code>main</code>에 합친 뒤 브랜치를 지웠다. PR #7부터는 설명을 무엇을, 왜, 확인한 것, 한계로 나눠 적었고 그 뒤에 "어떻게" 칸을 더했다.</li>
-  <li><b><code>main</code> 보호.</b> <code>main</code>에 합치려면 PR과 승인 1개가 필요하고, 그 승인은 <code>.github/CODEOWNERS</code>에 적힌 저장소 소유자의 것이어야 하게 했다. 강제 push와 삭제도 막았다. 팀원을 초대해도 소유자 승인 없이는 머지할 수 없게 하려던 것이다. 혼자 진행해서 승인해 줄 사람이 없었기 때문에 자기 PR은 관리자 권한(<code>gh pr merge --admin</code>)으로 머지했다. 관리자에게는 이 규칙이 강제되지 않는다.</li>
-  <li><b>커밋.</b> 커밋 하나에 한 가지 일만 담았다. 원본 첫 커밋(<code>648d9bd</code>)을 그대로 두어, 원본과의 차이를 언제든 <code>git diff</code>로 볼 수 있다.</li>
-  <li><b>결정과 근거를 함께 커밋.</b> 설계 결정은 ADR(<code>docs/decisions/</code>)로, 결정의 근거가 된 측정은 실험 코드(<code>docs/experiments/</code>)로 남겼다. 결정 4-B(11/11)와 결정 4-C(11/16)를 위해 잰 코드는 저장소 밖에서 돌려 남아 있지 않다.</li>
-</ul>
-
-<h2>8-2. 진행 기록</h2>
-<table>
-  <tr><th style="width:15%">날짜</th><th style="width:12%">PR</th><th>한 일</th></tr>
-  <tr><td>11/02</td><td>(직접)</td><td>원본 v1.03과 Gradle·JUnit 빌드 환경으로 시작. 원본 동작 회귀 테스트 작성 시작. 브랜치와 PR을 쓰기 전이라 커밋 6개 중 5개는 <code>main</code>에 직접 했고, 1개는 로컬 브랜치에서 PR 없이 합쳤다</td></tr>
-  <tr><td>11/03</td><td>#1</td><td>README에 프로젝트 소개</td></tr>
-  <tr><td>11/10~11</td><td>#2, #3</td><td>원본 동작 테스트 9개 완성. 확장 1: <code>Rule</code>, <code>ConwayRule</code>, <code>HighLifeRule</code>, <code>RuleHolder</code>, Rule 메뉴 (ADR 001)</td></tr>
-  <tr><td>11/12</td><td>#4~#6</td><td>README 정리, CODEOWNERS와 <code>main</code> 보호 규칙</td></tr>
-  <tr><td>11/16</td><td>#7~#9</td><td>판 전체 테스트, 정지한 판의 규칙 변경 결함 수정 (ADR 002), 규칙 직접 입력</td></tr>
-  <tr><td>11/17</td><td>#10~#13</td><td>확장 2: <code>Generation</code>, 예측기, 화면 연결 (ADR 003~005), 두 줄 표시와 글자색, 자동 정지, 이동 예측 검토</td></tr>
-  <tr><td>11/18</td><td>#14, #15</td><td>문서와 코드가 어긋난 곳 정리, 확인 실험 추가</td></tr>
-  <tr><td>11/23</td><td>#16~</td><td>마지막 점검(새로 받은 사본으로 빌드·테스트 3회, 실행 확인), 보고서</td></tr>
+<h2>8-1. 팀 저장소의 PR #1~19</h2>
+<p><a href="https://github.com/you661012/holub-life/pull/19">팀 저장소의 PR #19</a>까지 기능과 테스트, 문서를 브랜치로 나누고 PR로 <code>main</code>에 병합했다. 설계 판단은 <code>docs/decisions/</code>에 기록했고, 저장소에 남아 있는 실험은 <code>docs/experiments/</code>에서 확인할 수 있다.</p>
+<table class="compact">
+  <thead><tr><th>날짜</th><th>PR</th><th>기록에서 확인할 수 있는 변경</th></tr></thead>
+  <tbody>
+    <tr><td>11/02~03</td><td>#1과 그 이전</td><td>Holub v1.03 도입, Gradle·JUnit 구성, Conway 회귀 테스트 시작, README 작성</td></tr>
+    <tr><td>11/10~12</td><td>#2~6</td><td>회귀 테스트 9개, Conway·HighLife 전환(E1), README와 코드 소유자 설정</td></tr>
+    <tr><td>11/16</td><td>#7~9</td><td>판 단위 테스트, 정지한 판에서 규칙 변경 시의 결함 수정, B/S 규칙 직접 입력(E2)</td></tr>
+    <tr><td>11/17~18</td><td>#10~15</td><td>결말 예측(E3), 상태 표시와 작업자 오류 처리, 소멸·정지 시 자동 정지(E4), 문서와 실험 보완</td></tr>
+    <tr><td>11/23~29</td><td>#16~19</td><td>보고서 구성과 본문, 설계 설명과 README 문서 안내 정리. PR #19의 병합 커밋은 <code>75eadff</code></td></tr>
+  </tbody>
 </table>
-<p>11/23 기준 커밋 90개, PR 16개다. 11/24 이후에 보고서를 고친 커밋과 PR은 세지 않았다. 날짜별 커밋 수는 11/02 6개, 11/03 2개, 11/10 2개, 11/11 10개, 11/12 8개, 11/16 16개, 11/17 39개, 11/18 5개, 11/23 2개다.</p>
+
+<h2>8-2. E5~E8 기능별 커밋</h2>
+<p><a href="https://github.com/Entr0py127/holub-life/compare/75eadff...3418f14">개인 포크의 변경 이력</a>에서 팀 저장소 기준점 <code>75eadff</code> 직후부터 <code>3418f14</code>까지 <code>Entr0py127</code> 이름으로 기록한 커밋은 11개다. E8은 같은 배치로 첫 세대를 비교하는 단계에서 시작해 화면 배치와 양쪽 규칙 선택을 별도 커밋으로 쌓았다.</p>
+<table class="compact">
+  <thead><tr><th>기능</th><th>커밋 (오래된 순)</th><th>추가한 동작과 결과물</th></tr></thead>
+  <tbody>
+    <tr><td>E5</td><td><code>5bad075</code></td><td>마우스로 드래그한 경로에 세포를 연속 배치</td></tr>
+    <tr><td>E6</td><td><code>e3cc153</code></td><td>다음 세대로 넘어가기 전에 마지막 클릭 또는 드래그 되돌리기</td></tr>
+    <tr><td>E7</td><td><code>dbbda00</code></td><td>세대별 생존 세포 수를 기록하고 전체 이력·최근 120세대 사이 전환</td></tr>
+    <tr><td>E8</td><td><code>58c7b7b</code> · <code>bec2c05</code></td><td>같은 초기 배치에서 Conway와 HighLife 비교, 사용자 규칙 추가</td></tr>
+    <tr><td>E8</td><td><code>c624bb7</code> · <code>191242a</code> · <code>1f2440a</code> · <code>ed6a6be</code></td><td>두 판과 그래프를 한 화면에 배치, COMPARE/CLOSE로 열고 닫기, 양쪽 규칙 독립 선택</td></tr>
+    <tr><td>문서</td><td><code>d4d4e98</code> · <code>3418f14</code></td><td>README·유스케이스 갱신, 보고서에 설계 설명과 JUnit 147개 실행 결과 반영</td></tr>
+  </tbody>
+</table>
+
+<div style="break-before:page">
+<h2>8-3. 팀원별 기여 자료</h2>
+<p>김정우가 확인한 작업 분담에 따르면 전수환이 팀 저장소의 과제 버전을 만들었고, 김정우가 그 버전을 이어받아 개인 포크의 추가 작업을 맡았다.</p>
+<table class="compact">
+  <thead><tr><th>팀원</th><th>담당 범위</th><th>확인할 수 있는 기록</th></tr></thead>
+  <tbody>
+    <tr><td>전수환<br><code>you661012</code></td><td>Holub 원본에 E1~E4를 구현하고, 회귀 테스트·설계 실험·초기 보고서를 작성했다.</td><td><a href="https://github.com/you661012/holub-life/pulls?q=is%3Apr+is%3Amerged">팀 저장소의 PR #1~19</a>, <a href="https://github.com/you661012/holub-life/tree/75eadff/docs">당시 문서</a></td></tr>
+    <tr><td>김정우<br><code>Entr0py127</code></td><td>E5~E8을 구현하고 관련 테스트 34개를 추가했다. README와 유스케이스를 갱신하고, 보고서에 설계 변경과 검증 결과를 반영했다.</td><td><a href="https://github.com/Entr0py127/holub-life/compare/75eadff...3418f14">기능·테스트·문서 변경</a>, 5-7절의 실행 화면, 6장의 테스트 결과</td></tr>
+  </tbody>
+</table>
 
 <figure>
-  <img class="shot" src="img/github-pulls.png" alt="GitHub PR 목록" style="max-height:200mm;object-fit:cover;object-position:top">
-  <figcaption>그림 8-1. 머지된 PR 목록 (11/23)</figcaption>
+  <img class="shot" src="img/github-pulls.png" alt="팀 저장소의 11월 23일 당시 병합된 PR 목록" style="max-height:135mm;object-fit:contain">
+  <figcaption>그림 8-1. 팀 저장소에서 11월 23일에 캡처한 PR 목록. 이후 PR #17~19는 8-1절에 별도로 반영했다.</figcaption>
 </figure>
+</div>
 </section>

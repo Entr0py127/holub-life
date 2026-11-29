@@ -230,8 +230,9 @@ boolean changed = !isStable();   // 고친 뒤</code></pre>
 <p>기존 상태 줄은 현재 생존 세포 수 하나만 보여 줬다. <code>PopulationHistory</code>는 세대 번호와 실제 생존 수를 짝지어 기록하고 <code>PopulationChart</code>가 그 이력을 그린다. <code>Tick</code>은 새 점을 추가하고, 같은 세대의 편집·되돌리기는 마지막 점의 값만 고친다. Clear·Load 후에는 새 판의 0세대부터 기록한다.</p>
 <p>기본 범위는 전체 이력이다. 기록이 120개를 넘으면 <code>All</code>과 <code>Last 120</code>으로 범위를 바꿀 수 있다. 전체 이력이 화면의 가로 픽셀보다 길면 구간별 최솟값과 최댓값을 세대 순서대로 그린다. 평균만 표시할 때 감춰질 수 있는 급증과 급감도 보인다.</p>
 <h3>E8. 한 시계로 두 규칙의 차이 관찰하기</h3>
+<p>첫 구현(<code>58c7b7b</code>)은 별도 창에 다음 한 세대의 결과를 보여 줬다. 메인 창 크기를 유지할 수 있었지만 여러 세대에 걸쳐 차이를 추적하려면 같은 시작 배치에서 두 판을 계속 진행해야 했다. 두 판과 그래프를 메인 창에 나란히 놓고 같은 시계로 진행하도록 바꿨다(<code>c624bb7</code>). 넓어진 화면은 비교할 때만 쓰도록 오른쪽 판을 열고 닫게 했다(<code>191242a</code>).</p>
 <p>기존에는 Rule 메뉴로 메인 판의 규칙을 한 번에 하나만 적용했다. <code>COMPARE</code>를 누르면 그 세대의 배치로 오른쪽 판이 열린다. 왼쪽 <code>Main rule</code>과 오른쪽 <code>Comparison rule</code>에서 각각 Conway·HighLife를 고르거나 B/S 표기로 규칙을 입력한다. 양쪽의 <code>RuleSelector</code>는 같은 선택 코드를 쓰되 선택값은 따로 갖는다. 메인 판은 기존 <code>RuleHolder</code>를 통해, 오른쪽 판은 <code>RuleComparison</code>이 보관한 <code>Rule</code>을 통해 같은 Strategy 인터페이스를 사용한다.</p>
 <p>예를 들어 가로 세 칸씩 두 줄을 한 줄 띄워 그린 뒤 왼쪽을 HighLife, 오른쪽을 Conway로 정한다. <code>Go → Tick</code>을 한 번 누르면 가운데 빈 칸의 결과가 갈린다. 이웃이 여섯인 이 칸은 HighLife의 탄생 조건에 들어가 왼쪽에서만 살아난다(그림 5-14).</p>
-<figure><img class="shot" src="img/run-rule-comparison.png" alt="1세대 비교 화면. 왼쪽 HighLife 5개, 오른쪽 Conway 4개. 32열 32행의 한 칸이 다르고 두 그래프는 같은 눈금이다."><figcaption>그림 5-14. 6개로 시작한 두 판의 1세대 결과. 테두리는 생사가 갈린 한 칸을, 아래 그래프는 각 판에서 관측한 세포 수를 보여 준다.</figcaption></figure>
+<figure><img class="shot" src="img/run-rule-comparison.png" alt="1세대 비교 화면. 왼쪽 HighLife 5개, 오른쪽 Conway 4개. 32열 32행의 한 칸이 다르고 두 그래프는 같은 눈금이다." style="width:85%;margin-inline:auto"><figcaption>그림 5-14. 6개로 시작한 두 판의 1세대 결과. 테두리는 생사가 갈린 한 칸을, 아래 그래프는 각 판에서 관측한 세포 수를 보여 준다.</figcaption></figure>
 <p>세대를 넘길 때마다 오른쪽은 <code>Generation.next(rule)</code>로 자기 직전 배치를 진행한다. 메인 판을 편집하거나 어느 쪽 규칙이 바뀌면 현재 메인 배치에서 다시 비교하고, 오른쪽 그래프도 그 세대부터 새로 기록한다. 두 그래프는 세대 범위와 세포 수 눈금을 공유한다. 메인 판이 소멸해도 오른쪽이 움직이면 자동 진행이 이어진다. <code>CLOSE</code>를 누르면 메인 판의 세대·이력은 이어지고 오른쪽 계산은 멈춘다.</p>
 </section>
