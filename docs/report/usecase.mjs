@@ -1,49 +1,64 @@
-import fs from "fs";
-const R = process.argv[2];
-// 기존 기능 8개와 확장 기능 E1~E3를 한 줄로 두고, E4는 세대 진행 옆에 둔다. 확장 기능만 색으로 칠한다.
-const BLUE = "#2155A4", FILL = "#E3EBF7";
-const ucs = [["세포 놓기·지우기"], ["세대 진행"], ["한 세대씩 진행"], ["진행 멈추기"], ["판 비우기"], ["판 저장"], ["판 불러오기"], ["종료"],
-             ["규칙 선택", "E1"], ["규칙 직접 입력", "E2"], ["결말 예측 보기", "E3"]];
-const W = 900, top = 92, gap = 56, cx = 420, rx = 118, ry = 21;
-const lastY = top + gap * (ucs.length - 1), H = lastY + 140;
-const a = { x: 92, y: (top + lastY) / 2 };
-const T = (x, y, t, o = "") => `<text x="${x}" y="${y}" fill="#000" stroke="none" ${o}>${t}</text>`;
-const ellipse = (x, y, rxx, label, e) => {
-  if (!e) return `<ellipse cx="${x}" cy="${y}" rx="${rxx}" ry="${ry}" fill="#fff"/>` + T(x, y + 5, label, 'text-anchor="middle"');
-  // 확장 기능: 채운 타원 + 굵은 테두리 + E 딱지
-  const bw = 34, gapx = 8, tw = label.length * 14;          // 글자 폭은 대략 14px로 잡았다
-  const startX = x - (bw + gapx + tw) / 2;
-  return `<ellipse cx="${x}" cy="${y}" rx="${rxx}" ry="${ry}" fill="${FILL}" stroke="${BLUE}" stroke-width="2"/>`
-    + `<rect x="${startX}" y="${y - 11}" width="${bw}" height="22" rx="11" fill="${BLUE}" stroke="none"/>`
-    + `<text x="${startX + bw / 2}" y="${y + 5}" text-anchor="middle" fill="#fff" stroke="none" font-weight="bold">${e}</text>`
-    + T(startX + bw + gapx, y + 5, label, 'font-weight="bold"');
-};
-let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Arial, 'Apple SD Gothic Neo', sans-serif" font-size="14" fill="none" stroke="#000" stroke-width="1">`;
-s += `<defs><marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1,1 L11,6 L1,11" fill="none" stroke="${BLUE}" stroke-width="1.5"/></marker></defs>`;
-s += `<rect x="190" y="30" width="${W - 210}" height="${lastY + 50}" fill="#fff"/>` + T(206, 54, "Life Game", 'font-weight="bold"');
-// 액터
-s += `<circle cx="${a.x}" cy="${a.y - 46}" r="11" fill="#fff"/><line x1="${a.x}" y1="${a.y - 35}" x2="${a.x}" y2="${a.y}"/>`
-   + `<line x1="${a.x - 20}" y1="${a.y - 22}" x2="${a.x + 20}" y2="${a.y - 22}"/><line x1="${a.x}" y1="${a.y}" x2="${a.x - 16}" y2="${a.y + 26}"/><line x1="${a.x}" y1="${a.y}" x2="${a.x + 16}" y2="${a.y + 26}"/>`
-   + T(a.x, a.y + 46, "사용자", 'text-anchor="middle"');
-ucs.forEach(([name, e], i) => {
-  const y = top + gap * i;
-  s += `<line x1="${a.x + 24}" y1="${a.y - 18}" x2="${cx - rx}" y2="${y}"/>` + ellipse(cx, y, rx, name, e);
+import fs from "node:fs";
+import path from "node:path";
+
+const output = process.argv[2];
+const original = ["세포 놓기·지우기", "한 세대씩 진행", "진행 멈추기", "세대 진행", "판 비우기", "판 저장", "판 불러오기", "종료"];
+const extensions = [
+  "E1 규칙 선택",
+  "E2 규칙 직접 입력",
+  "E3 결말 예측 보기",
+  "E4 자동 정지",
+  "E5 드래그 배치",
+  "E6 마지막 편집 되돌리기",
+  "E7 세포 수 이력 보기",
+  "E8 두 규칙 비교하기",
+];
+
+const blue = "#2155a4";
+const rowY = index => 63 + 41 * index;
+
+function actor(x) {
+  return `<g transform="translate(${x} 203)" stroke="#1c1f1a" stroke-width="1.7" fill="none">
+    <circle cy="-26" r="9"/><path d="M0,-17 V9 M-16,-6 H16 M0,9 L-12,28 M0,9 L12,28"/>
+    <text y="49" fill="#1c1f1a" stroke="none">사용자</text>
+  </g>`;
+}
+
+function useCase(x, y, radius, label, extended) {
+  const fill = extended ? "#e3ebf7" : "#fff";
+  const stroke = extended ? blue : "#43483e";
+  return `<ellipse cx="${x}" cy="${y}" rx="${radius}" ry="16.5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+    <text x="${x}" y="${y + 5}" fill="${stroke}" font-weight="${extended ? 650 : 400}">${label}</text>`;
+}
+
+// The two actor symbols denote the same user. Repeating it avoids crossing the use cases with association lines.
+const edges = [];
+const cases = [];
+original.forEach((label, index) => {
+  const y = rowY(index);
+  edges.push(`<line x1="55" y1="195" x2="126" y2="${y}"/>`);
+  cases.push(useCase(226, y, 100, label, false));
 });
-// E4 자동 정지: 세대 진행을 확장
-const by = top + gap, ex = 745, erx = 92, x1 = ex - erx, x2 = cx + rx, mx = (x1 + x2) / 2;
-s += ellipse(ex, by, erx, "자동 정지", "E4");
-s += `<line x1="${x1}" y1="${by}" x2="${x2}" y2="${by}" stroke="${BLUE}" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#open)"/>`;
-s += T(mx, by - 8, "«extend»", 'text-anchor="middle" font-size="13"');
-const nw = 230, nh = 50, nx = mx - 25, ny = by + 44;
-s += `<path d="M${nx},${ny} h${nw - 12} l12,12 v${nh - 12} h-${nw} z" fill="#fff"/><path d="M${nx + nw - 12},${ny} v12 h12"/>`
-   + T(nx + 10, ny + 21, "조건: 예측한 결말이 소멸·정지이고", 'font-size="12.5"') + T(nx + 10, ny + 39, "판이 그 세대에 도달함", 'font-size="12.5"')
-   + `<line x1="${mx}" y1="${ny}" x2="${mx}" y2="${by + 2}" stroke-dasharray="2 3"/>`;
-// 범례
-const ly = lastY + 112;
-s += `<ellipse cx="226" cy="${ly}" rx="26" ry="11" fill="#fff"/>` + T(262, ly + 5, "기존 기능 (원본 Life Game)")
-   + `<ellipse cx="496" cy="${ly}" rx="26" ry="11" fill="${FILL}" stroke="${BLUE}" stroke-width="2"/>`
-   + `<rect x="532" y="${ly - 10}" width="30" height="20" rx="10" fill="${BLUE}" stroke="none"/>` + `<text x="547" y="${ly + 5}" text-anchor="middle" fill="#fff" stroke="none" font-weight="bold" font-size="12">E</text>`
-   + T(570, ly + 5, "확장한 기능 (이번 프로젝트에서 추가)", 'font-weight="bold"');
-s += `</svg>`;
-fs.writeFileSync(`${R}/usecase.svg`, s);
-fs.writeFileSync(`${R}/usecase.html`, `<!doctype html><meta charset="utf-8"><title>유스케이스</title><style>@page{size:A4;margin:15mm}body{margin:0;display:flex;justify-content:center}svg{width:100%;height:auto}</style>${s}`);
+extensions.forEach((label, index) => {
+  const y = rowY(index);
+  if (index !== 3) edges.push(`<line x1="745" y1="195" x2="676" y2="${y}"/>`);
+  cases.push(useCase(552, y, 124, label, true));
+});
+const extensionY = rowY(3);
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="380" viewBox="0 0 800 380"
+    font-family="Arial, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="16" text-anchor="middle">
+  <title>Life Game 유스케이스</title>
+  <desc>원본 기능 8개와 확장 기능 E1~E8. E4 자동 정지가 세대 진행을 조건부로 확장한다.</desc>
+  <defs><marker id="open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+    <path d="M1,1 L9,5 L1,9" fill="none" stroke="${blue}" stroke-width="1.2"/>
+  </marker></defs>
+  <rect x="83" y="6" width="634" height="368" rx="3" fill="white" stroke="#43483e"/>
+  <text x="99" y="30" text-anchor="start" font-weight="bold">Life Game</text>
+  <g stroke="#70766c" stroke-width="1.1">${edges.join("\n")}</g>
+  ${actor(33)}${actor(767)}
+  ${cases.join("\n")}
+  <line x1="428" y1="${extensionY}" x2="327" y2="${extensionY}" stroke="${blue}" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#open)"/>
+  <text x="377" y="${extensionY - 7}" font-size="15" fill="${blue}">«extend»</text>
+</svg>`;
+fs.writeFileSync(path.join(output, "usecase.svg"), svg + "\n");
+fs.writeFileSync(path.join(output, "usecase.html"), `<!doctype html><html lang="ko"><meta charset="utf-8"><title>유스케이스</title><style>@page{size:A4;margin:15mm}body{margin:0}svg{width:100%;height:auto}</style>${svg}</html>\n`);
