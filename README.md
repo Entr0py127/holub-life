@@ -12,7 +12,7 @@ Design Patterns · 2026
 ![Build](https://img.shields.io/badge/Build-Gradle-02303A?style=flat-square)
 ![Testing](https://img.shields.io/badge/Testing-JUnit-25A162?style=flat-square)
 
-[진행 현황](#진행-현황) · [실행 방법](#실행-방법) · [설계](#설계) · [테스트](#테스트) · [문서](#문서)
+[보고서 PDF](docs/Holub-Life-Report.pdf) · [진행 현황](#진행-현황) · [실행 방법](#실행-방법) · [설계](#설계) · [테스트](#테스트)
 
 </div>
 
@@ -38,10 +38,10 @@ Design Patterns · 2026
 | 상태 표시 — 세대 수·세포 수·현재 규칙·예측 | ✅ 완료 | [PR #10](https://github.com/you661012/holub-life/pull/10) · [ADR 004](docs/decisions/004-규칙이-바뀌면-다시-예측하게-하는-방법.md), [ADR 005](docs/decisions/005-예측의-입력과-계산을-다루는-방법.md) |
 | 자동 정지 — 단독 모드에서 예측한 소멸·정지 세대에 도달하면 시계를 멈춤 | ✅ 완료 | [PR #13](https://github.com/you661012/holub-life/pull/13) · [확장 2 문서](docs/features/확장2-결말-예측.md) |
 | 프로젝트 문서 — 설계 결정마다 대안 비교와 UML | ✅ 완료 | [docs/report](docs/report/) · PR #16, #17, #18 |
-| E5 드래그 배치 | 로컬 구현 | `5bad075` |
-| E6 마지막 편집 되돌리기 | 로컬 구현 | `e3cc153` |
-| E7 세포 수 이력 보기 | 로컬 구현 | `dbbda00` |
-| E8 두 규칙 비교하기 | 로컬 구현 | `58c7b7b`부터 `ed6a6be`까지 |
+| E5 드래그 배치 | ✅ 완료 | [5bad075](https://github.com/Entr0py127/holub-life/commit/5bad075) |
+| E6 마지막 편집 되돌리기 | ✅ 완료 | [e3cc153](https://github.com/Entr0py127/holub-life/commit/e3cc153) |
+| E7 세포 수 이력 보기 | ✅ 완료 | [dbbda00](https://github.com/Entr0py127/holub-life/commit/dbbda00) |
+| E8 두 규칙 비교하기 | ✅ 완료 | [첫 비교 창부터 양쪽 규칙 선택까지의 변경](https://github.com/Entr0py127/holub-life/compare/dbbda00...ed6a6be) |
 
 **일정** · E1~E4 코드 동결 11/23 · 제출 11/29
 
@@ -162,7 +162,7 @@ Glider처럼 자리만 옮겨 가는 모양을 "이동"으로 따로 알려 주�
 
 ## 문서
 
-프로젝트 문서(보고서)의 원본은 [`docs/report/`](docs/report/)에 있습니다. `node docs/report/build.mjs`로 PDF를 만들고, 만든 PDF는 저장소에 넣지 않습니다.
+보고서에는 E1~E8의 유스케이스, 설계 변경, 테스트 결과, 팀 저장소와 개인 포크의 기여 기록이 담겨 있습니다. [공개 보고서 PDF](docs/Holub-Life-Report.pdf) · [보고서 원본과 빌드 방법](docs/report/)
 
 보고서 4장과 5장은 규칙 선택과 결말 예측의 설계 결정 및 비교 근거를 다룹니다. 5-7절에는 E5~E8에서 판을 편집·복원하고, 두 규칙을 같은 시계로 진행하며 세포 수를 기록하는 구조를 정리했습니다. 초기 설계 결정의 근거 문서는 다음과 같습니다.
 

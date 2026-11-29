@@ -12,7 +12,7 @@ node docs/report/build.mjs
 
 PDF를 한 번 찍은 뒤 장·절 제목이 몇 쪽에 있는지 읽어 목차에 쪽 번호를 넣고 한 번 더 찍는다. 쪽을 읽는 데 macOS의 `swift`(PDFKit)를 쓴다. 15초쯤 걸린다.
 
-만든 PDF와 중간 파일(`report.html`, `usecase.html`)은 저장소에 넣지 않는다.
+검토를 마친 [공개 보고서 PDF](../Holub-Life-Report.pdf)는 `docs/Holub-Life-Report.pdf`에 보관한다. 이 폴더의 `report.pdf`, `report.html`, `usecase.html`은 로컬 빌드 결과다.
 
 Windows에서도 `node docs/report/build.mjs --html-only`를 실행하면 유스케이스와 UML을 다시 그리고 전체 본문을 `docs/report/report.html`로 모은다. 이 파일을 브라우저로 열어 표·그림과 목차 링크를 확인할 수 있다. 인쇄용 목차의 쪽 번호는 PDF 생성 단계에서 채운다.
 
